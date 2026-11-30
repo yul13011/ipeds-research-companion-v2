@@ -665,3 +665,62 @@ One dated line per decision, with its reason. Newest at the bottom. A change to 
   - `app_version`: the deployed commit, from Render's `RENDER_GIT_COMMIT`, or `IPEDS_APP_VERSION` if set.
 - **When the answer isn't a table** (a clarifying question, a decline), the three answer columns are blank.
 - **A sheet whose header is the earlier twelve columns** is extended in place on first use. Its rows are kept, and a sheet with any other first row is never written over.
+
+## 2026-11-29: change order, fields of study (CIP): defaults
+
+Owner decisions. The four-digit series are drafted for review and not loaded yet (`docs/reports/stage6/CIP_CHANGE_ORDER_REVIEW.md`).
+- **The levels added:** the four-digit CIP series, under the 38 families already in the dictionary, for degrees awarded (C_A, direct rows) and programs offered (CDEP, the sum of each series' six-digit programs, computed by code). Six-digit programs are not added for now.
+- **A plain field name** means the four-digit series when one matches (economics = 45.06). A family name means the family (psychology = 42), with its series offered.
+- **First majors only** (MAJORNUM = 1) by default; second majors only when asked.
+- **One CIP level per figure:** the code always selects exactly one level and never adds across levels. C_A holds family, series and program rows for the same awards. Checked: in every release each level adds up exactly to the one above it, so selecting one level is all that's needed.
+- **Field and award level combine:** a field breakdown at any award level, and an award-level breakdown for any field, instead of each fixed to the other's total. To be built after the draft is reviewed.
+- **"Interpreted as"** names the series or family and its code, for example "Economics (CIP 45.06)".
+- **CIP 2010 to 2020:** a comparability break at the 2020-21 release, so a trend across the change notes it. The row is drafted; the series that changed are listed; the crosswalk is to be added to `docs/sources`.
+
+## 2026-11-29: CIP review approved; fields of study loaded
+
+- **The draft series rows and synonyms are approved,** with two exceptions:
+  - "biology" maps to family 26 (Biological and Biomedical Sciences), not 26.01;
+  - "psychology" stays the family (42).
+- **Names:**
+  - The 15 series whose CIP 2010 codebook names are cut off at 80 characters, or differ only in punctuation, take the full CIP 2020 name and keep one row across the change (15.11, 16.15, 40.01, 45.05, 47.02, 47.03, 47.04, 47.06, 51.38; 04.03, 14.10, 31.01, 31.03, 50.10, 52.19).
+  - The 20 real renames keep each era's own name.
+- **A family's series breakdown is built from `parent` in the general breakdown step,** not from 38 named sets.
+  - There is one set per table: "Degrees by series within a field" (C_A; award level and major held at their defaults, any tested value allowed) and "Programs by series within a field" (CDEP).
+  - Each has `set_total = parent`. The build tests at every school that a family's series add up to the family row, at every award level and major (`breakdown_slices`).
+- **New columns in `category_codes.csv`:**
+  - `level` (total, family, series) and `parent` on CIPCODE rows;
+  - `sum_of` on a CDEP series lists its six-digit programs, which have no rows of their own.
+- **New column in `comparability_breaks.csv`:** `rows`. The CIP 2010 to 2020 break (2020-21, approved) is shown only on trends for the 69 series added, dropped or really renamed, not on unchanged series or families.
+- **The crosswalk:** NCES's CIP 2010 to 2020 crosswalk is not yet in `docs/sources`. Where the six dropped series went is still to be added from it.
+- **"Interpreted as"** names a field as "{label} (CIP {code})" (terms.csv message `field of study`).
+- **Draft wording for approval:** "To break degrees or programs down by series, name the field, such as psychology or engineering." (terms.csv message `series needs a field`).
+
+## 2026-11-29: doctorates, the two messages, one CIP 2020 note
+
+- **"PhD" and "PhDs" are synonyms of the research-doctorate award level** (C_A AWLEVEL 17).
+- **"doctorate", "doctorates" and "doctoral" are a term with two readings** (terms.csv `doctorate`):
+  - research doctorates: the default, stated in Interpreted as;
+  - professional-practice doctorates: offered as the other reading.
+  - The new `always_ask` value `offer` means: use the reading chosen (or the default), and offer each other reading as a button under the answer.
+  - The other reading replaces only the award level; a field of study named in the question is kept.
+  - The two statements ("Doctorates here are research/scholarship doctorates, such as the PhD." and "...professional-practice doctorates, such as the MD, JD or PharmD.") are drafted wording, for review.
+- **Messages approved, with "separate":**
+  - "{row} was not a separate category in {year}, so there is no figure for those years."
+  - the cell: "not a separate category then".
+  - The "by series" message is approved as written.
+- **Decision 4b is retired** (its break row set to draft, marked retired). One rule replaces it: the CIP 2020 note shows on any field, family or series, whose contents changed in 2020-21. Not on unchanged fields, and not on the all-fields total.
+  - **"Contents"** are the six-digit programs a field holds (2019-20 against 2020-21 value sets): 31 of the 38 families and 133 series, counting series added or removed.
+  - **11 series renamed with the same programs** carry no note under this rule: 01.99, 10.01, 12.99, 15.10, 15.14, 15.99, 30.20, 31.05, 31.99, 41.01, 47.01.
+
+## 2026-11-30: CIP change order approved; a measure that matches one reading
+
+- **The CIP change order is approved** as built (2026-11-29 entries above).
+- **The research-doctorate statement** is now: "Doctorates are read as research/scholarship doctorates, such as the PhD. Professional-practice doctorates (MD, JD, PharmD) are offered below." The professional-practice statement is approved as written.
+- **The 11 renamed-only series** carry no CIP note, as built.
+- **A measure choice that matches exactly one reading of a term counts as that reading chosen** (`resolve.match_readings`, the general fix proposed for faculty in `STAGE_6_B_DECISIONS.md`): its statement and its offered readings appear.
+  - Matching means the reading's measure and every part of its condition are in the measure's row. A row that matches no reading, or more than one, leaves the term as before (a bare "faculty" with no row still asks).
+  - Faculty: a row of EAPCAT = 21000 is answered as instructional staff instead of asking.
+  - Doctorates: a row of AWLEVEL = 17 (for example from "PhD") gets the research-doctorate statement and the professional-practice button.
+  - This replaces the faculty fix listed for Stage 7.
+- **Two wrong readings from the CIP run become follow-up cases** in the conversation set (`docs/reports/stage6/conversation_set_draft.csv`, C25 and C26): Big Ten plus Notre Dame read as a top-10 ranking, and the grant-aided net-price follow-up dropping the Ivy League. No instruction lines.

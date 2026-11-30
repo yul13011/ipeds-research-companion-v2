@@ -737,8 +737,8 @@ def topic_plan(plan, request, d, short=None):
             found.append(dict(zip(("table", "variable", "name", "definition", "set_up", "unit", "period", "caveat"), row)))
             found[-1]["period"] = fill_years(found[-1]["period"], d.year)
             found[-1]["breaks"] = [note for tables, note in d.q("SELECT tables, note_shown FROM dict_comparability_breaks "
-                                                                "WHERE status = 'approved'")
-                                   if row[0] in [t.strip() for t in (tables or "").split(",")]]   # years a definition changed
+                                                                "WHERE status = 'approved' AND rows IS NULL")   # a break on
+                                   if row[0] in [t.strip() for t in (tables or "").split(",")]]   # some rows only: trends
             gone = retired(d, m["id"])
             if gone:                                    # data that existed is never "not found"
                 found[-1]["retired"] = say(d, "retired" + gone["one"], what=found[-1]["name"], **gone)
@@ -927,6 +927,7 @@ def apply_readings(request, d, plan):
         if all(k["id"] != m["id"] or k["row"] != m["row"] for k in kept):
             kept.append(m)
     request["measures"] = kept
+    match_readings(request, d)
     done = {r["term"] for r in request["readings"]}
     for m in request["measures"]:
         for (term,) in d.q("SELECT DISTINCT term FROM dict_terms WHERE measure=? AND kind='measure' AND status='in use'", m["id"]):
@@ -944,7 +945,40 @@ def apply_readings(request, d, plan):
                 plan["statements"].append(statement)
             shown = {x[2]: x[8] for x in rows if x[2]}
             m["shown_as"] = shown.get(m["id"])
+    offer_readings(request, d, plan)
     return None
+
+
+def match_readings(request, d):
+    """A measure whose row matches exactly one reading of a term (the reading's measure and all of its condition) counts
+    as that reading chosen, so the reading's statement and offer appear: instructional staff for faculty, research
+    doctorates for an award level of 17. A row that matches none, or more than one, leaves the term as it was."""
+    for m in request["measures"]:
+        have = {(p["column"].upper(), str(p["code"])) for p in m["row"]}
+        for (term,) in d.q("SELECT DISTINCT term FROM dict_terms WHERE measure=? AND kind='measure' AND status='in use'", m["id"]):
+            if any(r["term"] == term for r in request["readings"]):
+                continue
+            fits = {x[0] for x in term_readings(d, term) if x[1] == "measure" and x[2] == m["id"] and row_from(x[3])
+                    and all((c["column"].upper(), c["code"]) in have for c in row_from(x[3]))}
+            if len(fits) == 1:
+                request["readings"].append(dict(term=term, reading=fits.pop()))
+
+
+def offer_readings(request, d, plan):
+    """A term marked `always_ask = offer` (terms.csv) uses the reading chosen, or its default, and offers each other
+    reading as a button under the answer (doctorates: research by default, professional practice offered). The other
+    reading replaces only the rows the term sets; the rows the question named (a field of study) are kept."""
+    for chosen in request["readings"]:
+        rows = term_readings(d, chosen["term"])
+        if not rows or rows[0][6] != "offer":
+            continue
+        columns = {c["column"].upper() for x in rows for c in row_from(x[3])}
+        for reading in dict.fromkeys(x[0] for x in rows if x[0] != chosen["reading"] and x[1] == "measure"):
+            r = copy.deepcopy(request)
+            for m in r["measures"]:
+                m["row"] = [p for p in m["row"] if p["column"].upper() not in columns]
+            r["readings"] = [x for x in r["readings"] if x["term"] != chosen["term"]] + [dict(term=chosen["term"], reading=reading)]
+            plan.setdefault("offers", []).append(dict(label=reading, request=r))
 
 
 def level_defaults(request, d, plan):
@@ -1125,8 +1159,7 @@ def measure(m, d, year, trend=False):
             if said and said[0]:
                 info.setdefault("row_statements", []).append(said[0])
             if code != default:                         # a row the user asked for is named in "Interpreted as"
-                label = d.one('SELECT label FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND "column"=? AND code=?', table, column_, code)
-                info.setdefault("row_labels", []).append(label[0] if label else f"{column_} {code}")
+                info.setdefault("row_labels", []).append(row_label(d, table, column_, code))
     info["shown_as"] = m.get("shown_as")
     kind, period, caveat, flag = d.one('SELECT kind, period, caveat, parent_child_flag FROM dict_year_meaning WHERE "table"=?',
                                        info["period_table"])
@@ -1218,6 +1251,28 @@ def group_method(plan, d):
     return None
 
 
+def row_label(d, table, column, code):
+    """A category row's label; a field of study (a row with a CIP level) also names its code: "Economics (CIP 45.06)"."""
+    row = d.one('SELECT label, level FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND UPPER("column")=UPPER(?) '
+                'AND code=?', table, column, code)
+    if not row:
+        return f"{column} {code}"
+    return say(d, "field of study", label=row[0], code=code) if row[1] in ("family", "series") else row[0]
+
+
+def series_of(request, m, d, column):
+    """For a set whose parts add up to their `parent` (a family's series): the family the request names, as the
+    measure's row or a fixed value, and that family's series in the latest year. None when no family is named."""
+    stated = {p["column"].upper(): p["code"] for p in request["breakdown"]["fixed"]}
+    family = stated.get(column.upper()) or m.get("given", {}).get(column.upper())
+    if not family or not d.one('SELECT 1 FROM dict_category_codes WHERE "table"=? AND UPPER("column")=? AND code=? AND '
+                               "level = 'family'", m["table"], column.upper(), family):
+        return None
+    return family, d.q('SELECT code, label FROM dict_category_codes WHERE "table"=? AND UPPER("column")=? AND parent=? AND '
+                       "breakdown_set=? AND in_latest = 'yes' ORDER BY code", m["table"], column.upper(), family,
+                       request["breakdown"]["set"])
+
+
 def breakdown(request, plan, d):
     """A named, tested breakdown set, at the fixed values the request asks for."""
     m, b = plan["measures"][0], request["breakdown"]
@@ -1228,6 +1283,12 @@ def breakdown(request, plan, d):
                        closest=dict(text=f"{m['name']} without the breakdown", request=without(request, breakdown=None)))
     stored_as, column, total, fixed = row
     parts = d.q('SELECT part, label FROM breakdown_parts WHERE set_name=? AND "table"=?', b["set"], m["table"])
+    if total == "parent":                               # a family's series: the family is the total (built from `parent`)
+        found = series_of(request, m, d, column)
+        if found is None:
+            return decline(d, "series needs a field", request, set=b["set"])
+        total, parts = found
+        b = dict(b, fixed=[p for p in b["fixed"] if p["column"].upper() != column.upper()])
     info = dict(set=b["set"], stored_as=stored_as, column=column, total=total, parts=parts, fixed={})
     if stored_as == "rows":
         defaults = {k.strip().upper(): v.strip() for k, _, v in (x.partition("=") for x in (fixed or "").split(";")) if k.strip()}
@@ -1244,9 +1305,11 @@ def breakdown(request, plan, d):
         for key in list(m["rows"]):                     # the set's own column and fixed columns replace the defaults
             if key.upper() == column.upper() or key.upper() in info["fixed"]:
                 del m["rows"][key]
-    info["fixed_labels"] = [label for k, v in info["fixed"].items() for (label,) in
-                            d.q('SELECT label FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND UPPER("column")=? AND code=?',
-                                m["table"], k, v)]
+    named = [(column, total)] if row[2] == "parent" else []      # a family's series: the family, unless already named
+    labels = [row_label(d, m["table"], k, v) for k, v in named + list(info["fixed"].items())
+              if d.one('SELECT 1 FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND UPPER("column")=UPPER(?) '
+                       'AND code=?', m["table"], k, v)]  # a code with no dictionary row is not named, as before
+    info["fixed_labels"] = [label for label in labels if label not in m.get("row_labels", [])]
     plan["breakdown"] = info
     return None
 

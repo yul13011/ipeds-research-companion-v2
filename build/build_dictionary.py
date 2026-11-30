@@ -50,6 +50,8 @@ IDENTITY = ["INSTNM", "IALIAS", "CITY", "STABBR"]          # always in the direc
 FILTER_KINDS = ("column", "universe")                       # groups defined by codes in directory columns
 METHODS = ("sum of counts", "weighted average")            # how a rates.csv row combines schools; see README
 ADDITIVE = "sum of parts"                                   # a breakdown set with no total row or column in the data
+PARENT = "parent"                                           # a set whose parts add up to the row named in their `parent`
+LEVELS = ("total", "family", "series")                      # category_codes.csv `level` (fields of study)
 MEMBERSHIP = ("", "as of latest year")                      # school_groups.csv `membership`; blank is each year's own list
 
 
@@ -315,9 +317,28 @@ def check(db, wording_only=False):
                                                         "dict_category_codes WHERE sum_of IS NOT NULL").fetchall():
         rows_then = {c for c, ys in db.execute('SELECT code, years FROM dict_category_codes WHERE "table" = ? AND '
                                                '"column" = ? AND sum_of IS NULL', (table, column)) if ys == cell}
-        for part in split(summed):                      # a summed row adds up rows of the same column and years
+        series = db.execute('SELECT 1 FROM dict_category_codes WHERE "table" = ? AND "column" = ? AND code = ? AND '
+                            "level = 'series'", (table, column, code)).fetchone()
+        for part in split(summed):                      # a summed row adds up rows of the same column and years; a
+            if series and part.startswith(code) and len(part) == len(code) + 2:   # series adds up its six-digit programs,
+                continue                                                          # which have no rows of their own
             if part not in rows_then:
                 problems.append(f"category_codes.csv: {table}.{column} {code} adds up {part}, which has no row for {cell}")
+    for table, column, code, level, parent in db.execute('SELECT "table", "column", code, level, parent FROM '
+                                                         "dict_category_codes WHERE level IS NOT NULL OR parent IS NOT NULL"):
+        if level not in LEVELS:
+            problems.append(f"category_codes.csv: {table}.{column} {code} has level '{level}'; it must be one of {LEVELS}")
+        if parent and not db.execute('SELECT 1 FROM dict_category_codes WHERE "table" = ? AND "column" = ? AND code = ? '
+                                     "AND level = 'family'", (table, column, parent)).fetchone():
+            problems.append(f"category_codes.csv: {table}.{column} {code} names parent {parent}, which is not a family row")
+        if level == "series" and (not parent or not code.startswith(parent)):
+            problems.append(f"category_codes.csv: {table}.{column} series {code} needs its family as parent")
+    for tables, limited in db.execute("SELECT tables, rows FROM dict_comparability_breaks WHERE rows IS NOT NULL").fetchall():
+        column, _, codes = limited.partition("=")       # a break shown only for some category rows: each must exist
+        for code in split(codes):
+            if not any(db.execute('SELECT 1 FROM dict_category_codes WHERE "table" = ? AND UPPER("column") = ? AND code = ?',
+                                  (t, column.strip().upper(), code)).fetchone() for t in split(tables)):
+                problems.append(f"comparability_breaks.csv: rows names {column.strip()} {code}, which is not in category_codes.csv")
     for measure, status in db.execute("SELECT measure, status FROM dict_measure_history"):
         if status not in HISTORY_STATUS:
             problems.append(f"measure_history.csv: {measure} has status '{status}'; it must be one of {HISTORY_STATUS}")
@@ -461,6 +482,47 @@ def build_groups(db):
     db.execute('UPDATE group_list SET word_note = (SELECT MAX(word_note) FROM dict_school_groups g WHERE g."group" = group_list.group_name)')
 
 
+def test_parent_set(db, table, column, name, fixed, keys, counts, kept):
+    """A set whose parts add up to the family row named in each part's `parent` (fields of study: the series of a
+    family). At each school, year and family, do the parts add up to the family row? A part with `sum_of` (a CDEP
+    series) counts through its programs. Run at the set's fixed values and, as for other sets, at every value of the
+    other key columns (breakdown_slices)."""
+    db.execute("DROP TABLE IF EXISTS temp.parent_map")
+    db.execute("CREATE TEMP TABLE parent_map (code TEXT PRIMARY KEY, family TEXT)")
+    for code, summed, parent in db.execute('SELECT code, sum_of, parent FROM dict_category_codes WHERE "table"=? AND '
+                                           '"column"=? AND breakdown_set=?', (table, column, name)).fetchall():
+        db.executemany("INSERT OR IGNORE INTO parent_map VALUES (?, ?)", [(c, parent) for c in (split(summed) or [code])])
+    code = f'CAST(t."{column}" AS TEXT)'
+    others = "".join(f', t."{k}"' for k in keys)
+    match = "".join(f' AND f."{k}" = p."{k}"' for k in keys)
+    for i in range(0, len(counts), 100):
+        chunk = counts[i:i + 100]
+        sums = ", ".join(f'SUM(t."{m}") p{j}' for j, m in enumerate(chunk))
+        test = ", ".join(f'SUM(f."{m}" IS NOT NULL), SUM(f."{m}" IS NOT NULL AND COALESCE(p.p{j}, 0) = f."{m}")'
+                         for j, m in enumerate(chunk))
+        parts_sql = (f'SELECT t.UNITID, t.year{others}, m.family, {sums} FROM "{table}" t JOIN parent_map m ON m.code = {code} '
+                     f"WHERE {kept.replace(chr(34) + table + chr(34) + '.', 't.')} GROUP BY t.UNITID, t.year{others}, m.family")
+        joined = (f'FROM ({parts_sql}) p JOIN "{table}" f ON f.UNITID = p.UNITID AND f.year = p.year AND '
+                  f'CAST(f."{column}" AS TEXT) = p.family{match}')
+        where = conditions(fixed).replace('CAST("', 'CAST(f."')
+        flat = db.execute(f"SELECT {test} {joined} WHERE {where}").fetchone()
+        for j, m in enumerate(chunk):
+            tested, ok = flat[2 * j] or 0, flat[2 * j + 1] or 0
+            status = "loaded" if tested and tested == ok else "failed" if tested else "no data"
+            db.execute("INSERT INTO breakdown_sets VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (name, table, "rows", column, PARENT, fixed, m,
+                        db.execute("SELECT COUNT(DISTINCT code) FROM parent_map").fetchone()[0], tested, ok, None, status))
+        if keys:
+            cols = ", ".join(f'f."{k}"' for k in keys)
+            for row in db.execute(f"SELECT {cols}, {test} {joined} GROUP BY {cols}").fetchall():
+                at = "; ".join(f"{k} = {v}" for k, v in zip(keys, row))
+                for j, m in enumerate(chunk):
+                    tested, ok = row[len(keys) + 2 * j] or 0, row[len(keys) + 2 * j + 1] or 0
+                    if tested:
+                        db.execute("INSERT INTO breakdown_slices VALUES (?,?,?,?,?,?,?)",
+                                   (name, table, m, at, tested, ok, "loaded" if tested == ok else "failed"))
+
+
 def conditions(fixed):
     """'CIPCODE = 99; MAJORNUM = 1' -> SQL. The fixed values of the other category columns of a set."""
     parts = []
@@ -518,6 +580,12 @@ def build_breakdown_sets(db, scope=Scope()):
         for t in ("breakdown_sets", "breakdown_slices"):
             db.executemany(f'DELETE FROM {t} WHERE set_name=? AND "table"=? AND measure=?', [(name, table, m) for m in counts])
         keys = [item.partition("=")[0].strip() for item in split(fixed, ";")]   # the other category columns
+        if total == PARENT:
+            test_parent_set(db, table, column, name, fixed, keys, counts, kept(name, table))
+            db.execute('DELETE FROM breakdown_parts WHERE set_name=? AND "table"=?', (name, table))
+            if db.execute('SELECT 1 FROM breakdown_sets WHERE set_name=? AND "table"=? AND status <> \'failed\'', (name, table)).fetchone():
+                db.executemany("INSERT INTO breakdown_parts VALUES (?,?,?,?)", [(name, table, c, label) for c, label in parts])
+            continue
         for i in range(0, len(counts), 100):
             chunk = counts[i:i + 100]
             if total == ADDITIVE:

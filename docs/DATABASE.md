@@ -2,13 +2,13 @@
 
 Written by `scripts/database_inventory.py` after each full rebuild. Do not edit by hand; run the script again.
 
-`data/ipeds_v2.sqlite`, generated 2026-11-26.
+`data/ipeds_v2.sqlite`, generated 2026-11-30.
 
 | | |
 | --- | ---: |
 | Tables | 106 |
-| Rows | 40,380,316 |
-| File size | 3.27 GB (3,268,243,456 bytes) |
+| Rows | 40,383,629 |
+| File size | 3.27 GB (3,268,820,992 bytes) |
 | Releases | 10 (2015-16 to 2024-25) |
 
 Tables and rows by layer:
@@ -17,8 +17,8 @@ Tables and rows by layer:
 | --- | ---: | ---: |
 | survey data | 59 | 33,333,458 |
 | IPEDS codebook | 7 | 150,853 |
-| dictionary | 16 | 6,896 |
-| build result | 17 | 6,858,764 |
+| dictionary | 16 | 7,868 |
+| build result | 17 | 6,861,105 |
 | housekeeping | 7 | 30,345 |
 
 Releases loaded:
@@ -119,13 +119,13 @@ The layers:
 | `VALUESETS` | The codebooks' code labels for every coded variable | year, TableName, varName, Codevalue | 14 | 124,493 | 10 (2015-16 to 2024-25) | 12,382 | 12,712 | 12,468 | 12,749 | 12,495 | 11,890 | 11,593 | 13,038 | 13,023 | 12,143 |
 | `VARTABLE` | Every variable of every table, with its title and format | year, TableName, varName | 24 | 23,991 | 10 (2015-16 to 2024-25) | 2,185 | 2,159 | 2,210 | 2,246 | 2,211 | 2,439 | 2,561 | 2,685 | 2,696 | 2,599 |
 
-## Dictionary (16 tables, 6,896 rows)
+## Dictionary (16 tables, 7,868 rows)
 
 | Table | What it holds | Key columns | Columns | Rows |
 | --- | --- | --- | ---: | ---: |
 | `dict_breakdown_exceptions` | Schools whose breakdown is shown despite parts not adding up, by owner decision | breakdown_set, table, year, unitid | 6 | 2 |
-| `dict_category_codes` | The category rows of multi-row tables, with labels, defaults and the years each applies | table, column, code | 15 | 1,169 |
-| `dict_comparability_breaks` | Definition changes and context notes shown on trends that cross them | kind, tables, first_release | 11 | 14 |
+| `dict_category_codes` | The category rows of multi-row tables, with labels, defaults and the years each applies | table, column, code | 17 | 2,134 |
+| `dict_comparability_breaks` | Definition changes and context notes shown on trends that cross them | kind, tables, first_release | 12 | 15 |
 | `dict_concepts` | Reviewed plain-English explanations of IPEDS ideas; the first source for what-does-it-mean questions | concept | 6 | 26 |
 | `dict_glossary` | The official IPEDS glossary, 2025-26 edition; used only for what-does-it-mean questions | term | 5 | 612 |
 | `dict_group_members` | Groups defined by a list of schools | group, unitid | 3 | 79 |
@@ -136,18 +136,18 @@ The layers:
 | `dict_school_groups` | Named school groups and how each is defined | group | 14 | 187 |
 | `dict_school_nicknames` | Nicknames and abbreviations for schools | nickname | 5 | 36 |
 | `dict_special_codes` | How IPEDS's special codes (-1, -2, ...) are read | code | 8 | 36 |
-| `dict_terms` | Words people use, their readings and the measures each reading names; settings and messages | term, reading, measure | 16 | 934 |
+| `dict_terms` | Words people use, their readings and the measures each reading names; settings and messages | term, reading, measure | 16 | 940 |
 | `dict_word_abbreviations` | Abbreviated words in school names and what they mean (st: state or saint) | abbreviation, means | 3 | 17 |
 | `dict_year_meaning` | What the year of each table means: its period, cohort rule, subject and title | table | 9 | 59 |
 
-## Build result (17 tables, 6,858,764 rows)
+## Build result (17 tables, 6,861,105 rows)
 
 | Table | What it holds | Key columns | Columns | Rows |
 | --- | --- | --- | ---: | ---: |
 | `_missing_reasons` | Why a school has no value in a cell (not applicable, not reported): for display only, never calculated | local_table, year, unitid, column | 6 | 5,095,692 |
-| `breakdown_parts` | The parts of each breakdown set | set_name, table, part | 4 | 316 |
-| `breakdown_sets` | Tested breakdown sets, per measure, with their total and status (latest year) | set_name, table, measure | 12 | 306 |
-| `breakdown_slices` | Breakdown sets tested at other fixed values (a slice) | set_name, table, measure, slice | 7 | 98,295 |
+| `breakdown_parts` | The parts of each breakdown set | set_name, table, part | 4 | 1,126 |
+| `breakdown_sets` | Tested breakdown sets, per measure, with their total and status (latest year) | set_name, table, measure | 12 | 377 |
+| `breakdown_slices` | Breakdown sets tested at other fixed values (a slice) | set_name, table, measure, slice | 7 | 99,045 |
 | `detail_link_exceptions` | Schools where a summary and its detailed figure differ, with the reason | measure, unitid | 5 | 133 |
 | `detail_links` | Summary measures linked to the detailed table they can be broken down through | measure | 8 | 54 |
 | `directory` | One row per school and year: name, location, sector, level, Carnegie and other directory fields | year, UNITID | 36 | 66,957 |
@@ -159,7 +159,7 @@ The layers:
 | `rate_years` | Whether each rate's counts exist in each year | rate, applies_to, year | 9 | 280 |
 | `row_keys` | For each multi-row table, the columns that pick one row and their default codes (latest year) | table, column | 5 | 23 |
 | `value_labels` | Code labels for coded columns, from the codebooks, by year | local_table, column, code, year | 5 | 124,440 |
-| `year_checks` | Row keys, detail links and breakdown sets tested in every year | year, kind, name, table, measure | 8 | 3,623 |
+| `year_checks` | Row keys, detail links and breakdown sets tested in every year | year, kind, name, table, measure | 8 | 4,333 |
 | `year_titles` | Each measure's title in each year's codebook | measure, year | 3 | 4,161 |
 
 ## Housekeeping (7 tables, 30,345 rows)

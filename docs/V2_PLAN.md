@@ -435,7 +435,7 @@ Moved from Stage 6 on Nov 26, 2026. Bring the Access-to-SQLite converter and the
 ### 10.4 Moved from Stage 6 to publish sooner
 
 Owner decision, Nov 26, 2026: version 2 is published as soon as possible; everything not needed for launch waits for Stage 7.
-- **The faculty question:** a question naming "instructional staff" still asks which reading is meant. Proposed fix in the resolve step (`docs/reports/STAGE_6_B_DECISIONS.md`, item 1).
+- **The faculty question:** built 2026-11-30 as a general resolve fix (a measure row that matches exactly one reading counts as that reading; `dictionary/DECISIONS.md`).
 - **Log 4.6:** a trend with no figure keeps the previous request's school and operation (`resolve.no_measure`). Proposed fix in the same report, item 2, with removal of Part 6a's instruction line.
 - **The 73 expectations that name no schools or no measure,** and the grader's `operation` column and `none` marker (same report, item 3; `docs/reports/STAGE_6_EXPECTATION_GAPS.csv`).
 - **A review of the instruction prompt** (2,496 words against the 2,500 limit).

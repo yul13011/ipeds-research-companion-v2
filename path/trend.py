@@ -137,6 +137,18 @@ def where(db, measure, y):
                       (measure, y)).fetchone()
 
 
+def row_missing(db, table, rows, y):
+    """The labels of the category rows a request names that have no dictionary row covering year y (a CIP series that
+    IPEDS added or dropped), or an empty list. Only rows the dictionary lists codes for count."""
+    out = []
+    for column, code in (rows or {}).items():
+        mine = db.execute('SELECT label, years FROM dict_category_codes WHERE "table" = ? AND UPPER("column") = UPPER(?) '
+                          "AND code = ?", (table, column, str(code))).fetchall()
+        if mine and not any(covers(ys, y) for _, ys in mine):
+            out.append(mine[-1][0])
+    return out
+
+
 def year_rows(db, table, rows, y):
     """The category rows a request names, in the codes of year y (same_as); None if that year has no such row."""
     out = {}
@@ -222,6 +234,9 @@ def at_year(m, y, db, notes):
             notes.setdefault("earlier", {}).setdefault(early[1], set()).add(y)
         elif rows is not None:
             mm["table"], mm["column"], mm["rows"] = loc[0], loc[1], rows
+        elif loc and loc[2] and row_missing(db, loc[0], m["rows"], y):   # the measure exists, the category does not:
+            notes.setdefault("no row", {}).setdefault(m["id"], set()).add(y)  # (a CIP series new in 2020-21) said so
+            return None
         else:                                           # missing that year: its detailed equivalent, where loaded
             link = db.execute("SELECT detailed, rows FROM detail_links WHERE measure = ? AND status = 'loaded'",
                               (m["id"],)).fetchone()
@@ -288,15 +303,22 @@ def period_months(text):
     return None
 
 
-def break_notes(db, years, tables, periods):
-    """The approved breaks and context notes a trend crosses: [(note, marked years)]."""
+def break_notes(db, years, tables, periods, rows=()):
+    """The approved breaks and context notes a trend crosses: [(note, marked years)]. `rows` are the category rows the
+    figures use, as (column, code): a break limited to some rows (comparability_breaks.csv `rows`, such as the CIP
+    series that changed in 2020-21) is shown only when a figure uses one of them."""
     out = []
-    for ts, first, last, start, end, note in db.execute(
-            "SELECT tables, first_release, last_release, period_from, period_to, note_shown FROM "
+    used = {(c.upper(), str(k)) for c, k in rows}
+    for ts, limited, first, last, start, end, note in db.execute(
+            "SELECT tables, rows, first_release, last_release, period_from, period_to, note_shown FROM "
             "dict_comparability_breaks WHERE status = 'approved' ORDER BY rowid").fetchall():
         mine = {t.strip().upper() for t in (ts or "").split(",") if t.strip()}   # tables, or single measures (TABLE.COLUMN)
         if mine and not mine & {t.upper() for t in tables}:
             continue
+        if limited:                                     # "CIPCODE = 30.70, 30.71, ...": only figures on those rows
+            column, _, codes = limited.partition("=")
+            if not used & {(column.strip().upper(), c.strip()) for c in codes.split(",")}:
+                continue
         if start:                                       # by the period each figure covers
             marked = [y for y in years if periods.get(y) and periods[y][0] <= end and periods[y][1] >= start]
         elif last:                                      # a span of releases: the years inside it
@@ -354,7 +376,8 @@ def run(plan_, db, result, fetch):
                 data = fetch.Data(db, year=mm["from_release"])
                 members = group_members(plan_, db, mm["from_release"]) if plan_["members"] is not None else None
             if mm is None:
-                missing.setdefault(m["name"], set()).add(y)
+                if y not in notes.get("no row", {}).get(m["id"], set()):
+                    missing.setdefault(m["name"], set()).add(y)
             else:
                 tables.update(({mm["table"]} | {p["table"] for p in mm.get("parts") or []} |   # (a rate from counts has no table)
                                {r[k].partition(".")[0] for r in mm["rates"] for k in ("numerator", "denominator")}) - {None})
@@ -390,7 +413,9 @@ def run(plan_, db, result, fetch):
     marks = {}
     earlier = [(say("as reported", years=", ".join(t["periods"].get(y) or label(y) for y in sorted(ys)), release=label(r)), ys)
                for r, ys in sorted(notes.get("earlier", {}).items())]
-    for i, (note, marked) in enumerate(list(break_notes(db, years, tables, periods)) + earlier, 1):
+    rows = [(c, k) for m in plan_["measures"] for c, k in (m.get("rows") or {}).items()] + \
+        [((plan_.get("breakdown") or {}).get("column"), code) for code, _ in (plan_.get("breakdown") or {}).get("parts") or []]
+    for i, (note, marked) in enumerate(list(break_notes(db, years, tables, periods, [r for r in rows if r[0]])) + earlier, 1):
         for y in marked:
             marks.setdefault(y, []).append(f"{MARK}{i}")
         result["notes"].append(f"{MARK}{i} {note}")
@@ -398,12 +423,17 @@ def run(plan_, db, result, fetch):
     for y in years:                                     # measures with different periods: each period, in order
         row = [label(y) + ("".join(" " + k for k in marks.get(y, []))), t["periods"].get(y, "")]
         for key, _, unit in series:
-            row.append(fetch.cell(values[key][y], unit) if y in values[key] else "not collected")
+            row.append(fetch.cell(values[key][y], unit) if y in values[key] else
+                       say("row not held cell") if any(y in ys for ys in notes.get("no row", {}).values()) else "not collected")
         result["rows"].append(row)
     if t["change"] and len(years) == 2:
         result["rows"].append(change_row(say("trend change"), series, values, years))
     for name, ys in missing.items():
         result["notes"].append(say("not collected year", what=name, year=spans(ys)))
+    for m in plan_["measures"]:                         # a category that did not exist in some years
+        ys = notes.get("no row", {}).get(m["id"])
+        if ys:
+            result["notes"].append(say("row not held", row="; ".join(m.get("row_labels") or []) or m["name"], year=spans(sorted(ys))))
     for (name, link), ys in _detail(notes).items():
         result["notes"].append(say("trend detail", what=name, detail=link, year=spans(ys)))
     if plan_["schools"]:
@@ -551,7 +581,8 @@ def by_change(plan_, db, result, fetch):
 
     tables = ({mm["table"] for mm in at.values()} | {mm["id"] for mm in at.values()}) - {None}
     marks = {}
-    for i, (note, marked) in enumerate(break_notes(db, [a, b], tables, {}), 1):
+    rows = [(c, k) for m in plan_["measures"] for c, k in (m.get("rows") or {}).items()]
+    for i, (note, marked) in enumerate(break_notes(db, [a, b], tables, {}, rows), 1):
         for y in marked:
             marks.setdefault(y, []).append(f"{MARK}{i}")
         result["notes"].append(f"{MARK}{i} {note}")

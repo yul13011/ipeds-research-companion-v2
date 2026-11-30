@@ -17,13 +17,36 @@ class Data:
         return self.db.execute(sql, args).fetchall()
 
     def column(self, table, column, rows=None, extra=None, units=None):
-        """{UNITID: value} for one column, on the row the plan names. `units` limits it to a few schools."""
-        where = ["year = ?"] + [f'CAST("{c}" AS TEXT) = ?' for c in rows or {}] + [f'CAST("{c}" AS TEXT) = ?' for c in extra or {}]
-        args = [self.year] + list((rows or {}).values()) + list((extra or {}).values())
+        """{UNITID: value} for one column, on the row the plan names. `units` limits it to a few schools. A row that
+        IPEDS reports only through its parts (a CIP series in programs offered, category_codes.csv `sum_of`) is the
+        sum of those parts at each school; a school with none of them has no value, not zero."""
+        where, args, summed = ["year = ?"], [self.year], False
+        for c, code in {**(rows or {}), **(extra or {})}.items():
+            parts = self.parts_of(table, c, code)
+            if parts:
+                where.append(f'CAST("{c}" AS TEXT) IN ({",".join("?" * len(parts))})')
+                args += parts
+                summed = True
+            else:
+                where.append(f'CAST("{c}" AS TEXT) = ?')
+                args.append(code)
         if units:
             where.append(f"UNITID IN ({','.join('?' * len(units))})")
             args += list(units)
+        if summed:
+            return dict(self.q(f'SELECT UNITID, SUM("{column}") FROM "{table}" WHERE {" AND ".join(where)} GROUP BY UNITID', *args))
         return dict(self.q(f'SELECT UNITID, "{column}" FROM "{table}" WHERE {" AND ".join(where)}', *args))
+
+    def parts_of(self, table, column, code):
+        """The codes a series row adds up in this year (category_codes.csv `sum_of`, on rows with a CIP level), or None."""
+        if not hasattr(self, "_parts"):
+            self._parts = {}
+            for t, c, k, summed, years in self.q('SELECT "table", "column", code, sum_of, years FROM dict_category_codes '
+                                                 "WHERE level = 'series' AND sum_of IS NOT NULL"):
+                first, _, last = (years or "0-9999").partition("-")
+                if int(first) <= self.year <= int(last or first):
+                    self._parts[(t, c.upper(), str(k))] = [x.strip() for x in summed.split(",") if x.strip()]
+        return self._parts.get((table, column.upper(), str(code)))
 
     def label(self, table, column, code):
         """A code's IPEDS label; where the codebook gives none, the code itself (and the answer says so)."""
