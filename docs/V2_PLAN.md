@@ -32,7 +32,8 @@ This is the plan for version 2. It says what version 2 is, how it works, what it
 | 5 | All ten years and trends; understanding badly written questions; written summary; explaining terms and concepts | Done Nov 25, 2026 |
 | 6 | Fixes found in Stage 5; follow-ups real users need; version 1 features (without the extract builder and chart formatting); hosting; then publishing version 2 at the existing Render link | Next |
 | 7 | Flexibility: groups from confirmed lists, the formula field and category sets, comparing and suggesting measures, web search; data extracts; chart formatting; a self-contained data pipeline | After the switch |
-| Version 3 | A conversational research companion built on version 2 | After version 2 |
+| Next | Conversation memory in version 2 (two structural changes), measured on a conversation test set; then version 3 only if needed. See `docs/V3_PROPOSAL.md`, section 10, and `docs/reports/stage6/manual_testing_notes.md` | Proposed Nov 29, 2026 |
+| Version 3 | A conversational research companion built on version 2 | If needed, after the step above |
 
 The order of stages 6 and 7 was swapped on Nov 24, 2026: users get version 2, with version 1's features, before the flexibility work, which is not needed to start using it.
 
