@@ -25,8 +25,14 @@ MEASURE_STRUCTURE = ("table", "variable", "format", "data_type", "rows_per_schoo
 CODE_WORDING = ("synonyms", "statement", "in_latest")          # category rows: changes here retest nothing
 
 
+def text_fingerprint(path):
+    """A file's fingerprint with line endings ignored: the same on Windows (CRLF) and on the host (LF)."""
+    return hashlib.sha1(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def fingerprints(db, folder, bd):
     out = {f"file:{n}": hashlib.sha1((Path(folder) / f"{n}.csv").read_bytes()).hexdigest() for n in bd.TABLES}
+    out.update({f"text:{n}": text_fingerprint(Path(folder) / f"{n}.csv") for n in bd.TABLES})   # read by serve.py
     try:
         out.update({f"data:{y}": str(at) for y, at in db.execute("SELECT year, loaded_at FROM _releases")})
     except sqlite3.OperationalError:                # a database built before releases were recorded: one fingerprint
@@ -49,7 +55,7 @@ def mark(db, status, fresh=None, only=None):
     reloaded on its own), only that table's fingerprint is updated."""
     stored(db)                                      # makes the table on a first build
     if fresh:
-        keep = {k: v for k, v in fresh.items() if only is None or k == f"file:{only}"}
+        keep = {k: v for k, v in fresh.items() if only is None or k in (f"file:{only}", f"text:{only}")}
         db.executemany("INSERT OR REPLACE INTO _dictionary_state VALUES (?, ?)", list(keep.items()))
     db.execute("INSERT OR REPLACE INTO _dictionary_state VALUES ('status', ?)", (status,))
     db.commit()

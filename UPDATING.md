@@ -226,7 +226,15 @@ The app is unavailable from step 3 until version 1's data has downloaded, which 
 
 If version 2's instance won't start (so there's no Shell), deploy version 1 anyway (steps 1, 2, 4). Then open version 1's Shell and remove the v2 folder before opening the page. Version 1's download only starts on the first page view, so there's time to do this.
 
-### Next year's data update (a short outage)
+### Any dictionary change needs a new dataset revision (owner decision, 2026-12-01)
+
+The host doesn't rebuild the dictionary. It reads the dictionary inside the downloaded database, built on this computer from the `dictionary` folder. So **any change to a file in `dictionary/` needs a new dataset revision before the code is deployed**: rebuild here, publish the database, and set `IPEDS_V2_DATASET_REVISION` (the steps below). A change to the build code (`build/`) needs a full rebuild (`--full`) and a new revision too.
+
+`serve.py` checks this at start-up: it compares each dictionary file deployed with the code (ignoring line endings) against the copy the database was built from. On any difference it writes `[serve] NOT STARTING: the database does not match the dictionary…` in the Logs, names the files, and stops. On Render a deploy that doesn't start fails, and the previous deploy keeps serving.
+
+Why: on 2026-12-01 the fields-of-study code was deployed with the Nov 27 database. "econ phd" was declined, because the database had no CIP series rows. The instructional-staff question crashed: the code asked for a dictionary column (`level`) that the old database didn't have, and a database error ends the request with the red banner instead of a decline.
+
+### Next year's data update, or a new dataset revision (a short outage)
 
 The disk can't hold two versions of version 2's data, and `serve.py` keeps each version in its own folder. So the old copy must be removed before the new one downloads. The app is unavailable for about 3 to 6 minutes.
 1. Publish the new database: `.venv\Scripts\python.exe scripts/publish_dataset.py` (needs `huggingface_hub` in `.venv` and your Hugging Face login). It prints the new commit id.

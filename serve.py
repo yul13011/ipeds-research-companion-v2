@@ -8,11 +8,16 @@
 2. The warm-up. The search index is built, and the Explore examples are shortlisted, in the background, in this
    process, so the first visitor does not wait for them. Streamlit runs the page in this same process, so the page uses
    the index built here. A question asked before the warm-up ends waits for the index rather than building another.
-3. Streamlit, on the host's port.
+3. The dictionary check. The dictionary lives inside the database, built from the dictionary folder. If the database
+   was built from a different dictionary than the one deployed with this code (a dictionary change deployed without a
+   new dataset revision), the app says so in the log and does not start, rather than answering from a mismatched
+   dictionary and failing on questions. The comparison ignores line endings.
+4. Streamlit, on the host's port.
 """
 import hashlib
 import json
 import os
+import sqlite3
 import sys
 import threading
 import time
@@ -58,6 +63,31 @@ def ensure_data(data_dir, repo, revision, get=None):
     return target
 
 
+def dictionary_mismatch(db_path, folder):
+    """The dictionary files the database was not built from, as a list of plain-language lines; empty when it matches
+    the dictionary folder deployed with this code."""
+    from build import changes
+    db = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True)
+    try:
+        state = dict(db.execute("SELECT item, fingerprint FROM _dictionary_state"))
+    except sqlite3.OperationalError:
+        state = {}
+    finally:
+        db.close()
+    if state.get("status") != "finished":
+        return ["the database's dictionary build did not finish, or the database records no dictionary build"]
+    if not any(k.startswith("text:") for k in state):
+        return ["the database was built before dictionary checks were recorded"]
+    out = []
+    for f in sorted(Path(folder).glob("*.csv")):
+        built = state.get(f"text:{f.stem}")
+        if built is None:
+            out.append(f"{f.name}: not in the database")
+        elif built != changes.text_fingerprint(f):
+            out.append(f"{f.name}: differs from the copy the database was built from")
+    return out
+
+
 def warm_up(db_path):
     start = time.time()
     from path import shortlist
@@ -75,6 +105,14 @@ def main():
         os.environ["IPEDS_LOCAL_DB"] = str(db)          # read by config.py, imported after this line
     sys.path.insert(0, str(ROOT))
     import config
+    mismatch = dictionary_mismatch(config.LOCAL_DB, ROOT / "dictionary")
+    if mismatch:
+        say("NOT STARTING: the database does not match the dictionary deployed with this code. Publish a new dataset "
+            "revision (scripts/publish_dataset.py) and set IPEDS_V2_DATASET_REVISION (UPDATING.md).")
+        for line in mismatch:
+            say("  " + line)
+        sys.exit(1)
+    say("dictionary check passed")
     threading.Thread(target=warm_up, args=(config.LOCAL_DB.as_posix(),), daemon=True).start()
     from streamlit.web import cli
     sys.argv = ["streamlit", "run", str(ROOT / "app.py"), "--server.port", os.environ.get("PORT", "8501"),

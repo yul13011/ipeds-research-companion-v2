@@ -724,3 +724,9 @@ Owner decisions. The four-digit series are drafted for review and not loaded yet
   - Doctorates: a row of AWLEVEL = 17 (for example from "PhD") gets the research-doctorate statement and the professional-practice button.
   - This replaces the faculty fix listed for Stage 7.
 - **Two wrong readings from the CIP run become follow-up cases** in the conversation set (`docs/reports/stage6/conversation_set_draft.csv`, C25 and C26): Big Ten plus Notre Dame read as a top-10 ranking, and the grant-aided net-price follow-up dropping the Ivy League. No instruction lines.
+
+## 2026-12-01: the hosted database must match the deployed dictionary
+
+- **Cause of the failed deploy:** the host reads the dictionary inside the downloaded database; it doesn't rebuild it. The fields-of-study code ran on the Nov 27 database (dataset revision b97be26), whose dictionary had no CIP series rows and no `level` column. "econ phd" was declined (no row for 45.06), and any question with a category row, such as instructional staff, crashed on the missing column.
+- **Start-up check (owner decision):** `serve.py` compares each dictionary file deployed with the code (line endings ignored) with the copy the database was built from, recorded by the build in `_dictionary_state` (`text:` fingerprints). On any difference it logs the files and refuses to start.
+- **Any dictionary change needs a new dataset revision before deploying** (`UPDATING.md`). New revision: 5713b16 (database and checksum in one commit; `publish_dataset.py` now retries when the connection drops).

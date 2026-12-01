@@ -177,6 +177,54 @@ class Serve(unittest.TestCase):
                 serve.ensure_data(d, "owner/set", "abc123", get=get)
             self.assertEqual(list((Path(d) / "abc123").iterdir()), [])
 
+    # ---- the dictionary check at start-up (owner decision 2026-12-01)
+    def stamped(self, d, state):
+        import sqlite3
+        db = Path(d) / "db.sqlite"
+        con = sqlite3.connect(db)
+        con.execute("CREATE TABLE _dictionary_state (item TEXT PRIMARY KEY, fingerprint TEXT)")
+        con.executemany("INSERT INTO _dictionary_state VALUES (?, ?)", list(state.items()))
+        con.commit()
+        con.close()
+        return db
+
+    def test_dictionary_check_ignores_line_endings_and_finds_a_change(self):
+        from build import changes
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "dictionary"
+            folder.mkdir()
+            (folder / "terms.csv").write_bytes(b"term,words\r\nfaculty,faculty\r\n")      # built on Windows
+            db = self.stamped(d, {"status": "finished", "text:terms": changes.text_fingerprint(folder / "terms.csv")})
+            (folder / "terms.csv").write_bytes(b"term,words\nfaculty,faculty\n")          # deployed on the host
+            self.assertEqual(serve.dictionary_mismatch(db, folder), [])
+            (folder / "terms.csv").write_bytes(b"term,words\nfaculty,faculty; staff\n")   # a dictionary change
+            (folder / "rates.csv").write_bytes(b"rate\n")                                  # a new table
+            self.assertEqual(serve.dictionary_mismatch(db, folder),
+                             ["rates.csv: not in the database", "terms.csv: differs from the copy the database was built from"])
+
+    def test_dictionary_check_refuses_an_old_or_unfinished_database(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "dictionary"
+            folder.mkdir()
+            old = self.stamped(d, {"status": "finished", "file:terms": "abc"})             # before the check existed
+            self.assertIn("before dictionary checks", serve.dictionary_mismatch(old, folder)[0])
+            old.unlink()
+            unfinished = self.stamped(d, {"status": "in progress"})
+            self.assertIn("did not finish", serve.dictionary_mismatch(unfinished, folder)[0])
+
+    def test_refuses_to_start_on_a_mismatch(self):
+        with mock.patch.object(serve, "dictionary_mismatch", return_value=["terms.csv: differs"]), \
+                mock.patch.dict("os.environ", {}, clear=False), mock.patch.object(serve, "warm_up") as warm:
+            import os
+            os.environ.pop("IPEDS_V2_DATASET_REPO", None)
+            with self.assertRaises(SystemExit):
+                serve.main()
+            warm.assert_not_called()
+
+    @unittest.skipUnless(config.LOCAL_DB.exists(), "local database not built")
+    def test_the_local_database_matches_the_dictionary_folder(self):
+        self.assertEqual(serve.dictionary_mismatch(config.LOCAL_DB, config.DICTIONARY), [])
+
 
 class Sheet(unittest.TestCase):
     """The hosted question sheet, with a stand-in worksheet: no network, no Google account."""
