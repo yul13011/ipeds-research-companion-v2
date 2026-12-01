@@ -91,3 +91,17 @@ The run was made after the rows, the breakdown and the first CIP note were loade
 - **Conversation set:** C25 and C26 added (the two new wrong readings, each with a follow-up turn).
 - **Tests:** 408, all passing. **Full rebuild** (`--full`): no warnings; 331 breakdown sets loaded, 29 failed and unused, as before.
 - No question-set run was made after these changes.
+
+## Run after the reading fix (`haiku_reading`, 4 workers, 2026-12-01)
+
+| Row | `haiku_reading` | `haiku_cip` |
+| --- | --- | --- |
+| Full set | 152 of 159 (95.6%) | 154 of 159 (96.9%) |
+| Real users' questions | 62 of 66 (93.9%) | 63 of 66 (95.5%) |
+| The same 118 as Part 5e | 114 of 119 (95.8%) | 116 of 119 (97.5%) |
+| Badly written set | 55 of 56 (98.2%) | 54 of 56 (96.4%) |
+
+- 35 grades carried over, 46 turns read by hand; stamped. Median turn 6.18 s; $0.28.
+- **The reading fix:** "instructional staff" questions are answered (Yale 2,995 full-time, 805 part-time); research doctorates show the statement and button. o47 (low-income students) now explains the Pell share instead of ranking.
+- **Wrong this time but not last time (3), all from the model, and each has gone wrong in earlier runs:** log 14.3 (a composite ranking answered instead of declined; 16 earlier runs), probe_adm_act_yale (declined; 5 earlier runs), bw38 (declined "intl students"; 3 earlier runs). None involves a term reading.
+- Right this time: bw30 and bw41. Still wrong: logs 4.6, 24.6, 60.5, Big Ten plus Notre Dame, the grant-aided net-price follow-up.
