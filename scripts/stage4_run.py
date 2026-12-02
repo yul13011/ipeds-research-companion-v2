@@ -21,12 +21,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT.parent / "agent-redesign" / "evaluations"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import config
 from path import answer, interpret
 from path import summary as summary_step
 from path.log import Log
+import evaluation
 
 FILES = ("questions.jsonl", "declines.jsonl", "summaries.jsonl", "turns.jsonl")
 TRIES = 6                                               # rate-limit waits per call before it is left to fail
@@ -55,32 +56,8 @@ def norm(question):
 
 
 def conversations():
-    by = {}
-    for r in csv.DictReader(open(ROOT / "docs" / "test_questions.csv", encoding="utf-8")):
-        by.setdefault(r["conversation"], []).append((int(r["turn"]), r["question"], r["repeat"] == "yes"))
-    for conv, turns in by.items():
-        if all(rep for _, _, rep in turns):
-            continue
-        yield "log", conv, sorted(turns)
-    import eval_set
-    cases = eval_set.all_cases() if callable(getattr(eval_set, "all_cases", None)) else eval_set.CASES
-    for c in cases:
-        yield "eval", c["id"], [(i + 1, t["q"], False) for i, t in enumerate(c["turns"])]
-    owner = {}                                          # the owner's questions for question types 44 to 49
-    for r in csv.DictReader(open(ROOT / "docs" / "owner_questions.csv", encoding="utf-8")):
-        owner.setdefault(r["case"], []).append((int(r["turn"]), r["question"], False))
-    for case, turns in owner.items():
-        yield "owner", case, sorted(turns)
-    asked = {norm(q) for c in by.values() for _, q, _ in c} | {norm(t["q"]) for c in cases for t in c["turns"]} |             {norm(q) for c in owner.values() for _, q, _ in c}
-    topics = json.loads((ROOT / "page" / "explore.json").read_text(encoding="utf-8"))["topics"]
-    for e in (e for t in topics for e in t["examples"]):   # Part 6b: the page's example questions not asked elsewhere
-        if norm(e["question"]) not in asked:
-            yield "explore", e["id"], [(1, e["question"], False)]
-    bad = {}                                            # Part 5d: the badly written set (docs/stage5d)
-    for r in csv.DictReader(open(ROOT / "docs" / "stage5d" / "badly_written.csv", encoding="utf-8")):
-        bad.setdefault(r["case"], []).append((int(r["turn"]), r["question"], False))
-    for case, turns in bad.items():
-        yield "bad", case, sorted(turns)
+    """The question set, in run order, from docs/evaluation/questions.csv (owner request 2026-12-01)."""
+    yield from evaluation.question_set()
 
 
 def summary(page):

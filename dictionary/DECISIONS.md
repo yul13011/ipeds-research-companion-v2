@@ -730,3 +730,26 @@ Owner decisions. The four-digit series are drafted for review and not loaded yet
 - **Cause of the failed deploy:** the host reads the dictionary inside the downloaded database; it doesn't rebuild it. The fields-of-study code ran on the Nov 27 database (dataset revision b97be26), whose dictionary had no CIP series rows and no `level` column. "econ phd" was declined (no row for 45.06), and any question with a category row, such as instructional staff, crashed on the missing column.
 - **Start-up check (owner decision):** `serve.py` compares each dictionary file deployed with the code (line endings ignored) with the copy the database was built from, recorded by the build in `_dictionary_state` (`text:` fingerprints). On any difference it logs the files and refuses to start.
 - **Any dictionary change needs a new dataset revision before deploying** (`UPDATING.md`). New revision: 5713b16 (database and checksum in one commit; `publish_dataset.py` now retries when the connection drops).
+
+## 2026-12-01: stability, part A step 1 (Issue 9)
+
+- **Indexes on the large tables:** the build adds an index on year and the table's category columns (category_codes.csv) to every table of 2 million rows or more (`config.INDEX_ROWS`): completions (C_A), programs offered (CDEP) and employees by category (EAP). "CS bachelor's degrees in the past 10 years, all schools" took 93 s locally, 89 s of it reading C_A; now 0.5 s. The database grows from 3.27 GB to 3.75 GB.
+- **Time limit on data queries:** 20 s per answer (`config.QUERY_SECONDS`, `IPEDS_QUERY_SECONDS`; proposed, the owner may change it). Past it the query is stopped and the user sees the terms.csv message `too slow` ("Try fewer years, a single year, or a smaller group of schools."); the request is kept, so a narrower follow-up can edit it. Logged as outcome `too_slow`.
+- **Rates for named schools read only those schools:** a computed rate (for example core expenses per FTE student) read every school's counts and kept the ones asked for; it now asks only for those schools. Same figures; a six-school ten-year trend went from 13 s to 1.2 s.
+- **Needs a new dataset revision** (new terms.csv row and the indexes).
+- **Owner decisions on step 1 (2026-12-01):** the 20 s limit and the `too slow` wording are approved. 3.75 GB is too tight for the 4 GB disk (0.4 to 0.9 GB of margin was measured at 3.27 GB); the owner chooses between a bigger disk and smaller indexes once each index's size and a leaner set's speed are known. No full rebuild until then. The step 1 changes are published as a new dataset revision before step 4, once the disk question is settled.
+
+## 2026-12-01: Part A step 2 decisions; indexes and disk
+
+- **Degrees and graduates (owner convention):** "degrees" means the awards count (DRVC.BASDEG and the other award counts); "graduates" or "students who earned" means the student count (DRVC.SBASDEG and the other student counts). In grading the conversation set, the student count is accepted for a "degrees" question only when the page names the measure it used. The convention itself still has to reach the dictionary as rows (measure synonyms in `measures.csv`): proposed for step 5 with the other dictionary gaps.
+- **"Universities that award research doctorates"** (convention 1, C01.4): a `school_groups.csv` row for highest degree offered including a research doctorate (HDEGOFR1 = 11 or 12), in step 5.
+- **Indexes: completions (C_A) and programs offered (CDEP) only** (owner decision). EAP's index is dropped: it saved 0.1 s a year and cost 72 MB. The database is 3.60 GB. The tables are named in `config.INDEX_TABLES`, a performance setting; the columns still come from `category_codes.csv`.
+- **The Render disk goes to 8 GB** (owner, 2026-12-01). With room for two copies, a new dataset revision downloads beside the old one, and the old copy is removed afterwards (`UPDATING.md`).
+- **New dataset revision d6283ea1ad93994ebc8abac597d05c447da04d23** (2026-12-01): the full rebuild with the C_A and CDEP indexes, VACUUMed, 3.60 GB. Not deployed yet: it goes live with the matching code (the `too slow` message row), on the owner's push.
+- **Evaluation in one file** (owner request 2026-12-01): `docs/evaluation/questions.csv`, read by every run script and grader through `scripts/evaluation.py`. Version 1's evaluation questions are copied in. The old files stay until the owner retires them; the check found no difference in questions, expectations or scores (`docs/reports/EVALUATION_CONSOLIDATION.md`).
+
+## 2026-12-01: manual-testing questions approved; "average" of a dollar amount
+
+- **"Average" of a dollar amount across schools (owner decision, Issue 4):** the mean per school, that is the total divided by the number of schools reporting, with N schools stated. Not the median, never a total. This is the expectation for manual:m03_endowment:1; the app's own convention still has to reach the dictionary (how group figures are combined, V3_PROPOSAL section 4.5), in step 5.
+- **The 11 manual-testing rows are approved** (status `approved` in `docs/evaluation/questions.csv`) and run with the conversation set from step 3 on.
+- **An old dataset revision folder is removed only after a few days of normal use** of the new one (owner), not right after the first check (`UPDATING.md`).

@@ -89,9 +89,9 @@ def unit_of(m):
     return {"computed from counts": "average", "dollars": "average"}.get(m["unit"], m["unit"])
 
 
-def count_column(data, ref, category, code):
+def count_column(data, ref, category, code, units=None):
     table, column = ref.split(".")
-    return data.column(table, column, extra={category: code} if category else None)
+    return data.column(table, column, extra={category: code} if category else None, units=units)
 
 
 def school_values(m, data, units=None):
@@ -106,8 +106,8 @@ def school_values(m, data, units=None):
         return data.column(m["table"], m["column"], m["rows"], units=units)
     out = {}
     for r in m["rates"]:
-        num = count_column(data, r["numerator"], r["category"], r["numerator_code"])
-        den = count_column(data, r["denominator"], r["category"], r["denominator_code"])
+        num = count_column(data, r["numerator"], r["category"], r["numerator_code"], units)   # only the schools asked
+        den = count_column(data, r["denominator"], r["category"], r["denominator_code"], units)  # for (Issue 9)
         for u in num.keys() & den.keys():
             if (r["members"] is None or u in r["members"]) and num[u] is not None and den[u]:
                 out[u] = num[u] if r["method"] == "weighted average" else num[u] / den[u] * (100 if m["unit"] == "percent" else 1)

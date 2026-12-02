@@ -146,10 +146,10 @@ python -c "import sqlite3, config; print(*sqlite3.connect(config.LOCAL_DB).execu
 
 ## The hosted app (Render), from Part 6f
 
-The Render service `IPEDS-research_companion` (Oregon, 0.5 CPU, 512 MB) has a **4 GB persistent disk** at `/var/data`. It holds one copy of one version's data at a time (owner decision, 2026-11-27):
-- version 2's database is 3.27 GB (3.04 GiB);
+The Render service `IPEDS-research_companion` (Oregon, 0.5 CPU, 512 MB) has a persistent disk at `/var/data`: **8 GB since 2026-12-01** (4 GB before). On the 4 GB disk it held one copy of one version's data at a time (owner decision, 2026-11-27):
+- version 2's database is 3.60 GB since the Issue 9 indexes (completions and programs offered, 2026-12-01; 3.27 GB before);
 - version 1's 70 files are 3.13 GB (2.92 GiB);
-- both together don't fit.
+- on the old 4 GB disk both together didn't fit; on 8 GB they do.
 So switching either way removes the other version's data first. The app returning to the disk downloads its own data again from Hugging Face.
 
 ### Version 1's settings (the way back; read from the dashboard, 2026-11-27)
@@ -234,15 +234,27 @@ The host doesn't rebuild the dictionary. It reads the dictionary inside the down
 
 Why: on 2026-12-01 the fields-of-study code was deployed with the Nov 27 database. "econ phd" was declined, because the database had no CIP series rows. The instructional-staff question crashed: the code asked for a dictionary column (`level`) that the old database didn't have, and a database error ends the request with the red banner instead of a decline.
 
-### Next year's data update, or a new dataset revision (a short outage)
+### A new dataset revision, or next year's data update (8 GB disk, no outage)
 
-The disk can't hold two versions of version 2's data, and `serve.py` keeps each version in its own folder. So the old copy must be removed before the new one downloads. The app is unavailable for about 3 to 6 minutes.
-1. Publish the new database: `.venv\Scripts\python.exe scripts/publish_dataset.py` (needs `huggingface_hub` in `.venv` and your Hugging Face login). It prints the new commit id.
+The disk is 8 GB since 2026-12-01 (owner), enough for two copies of version 2's data (3.60 GB each). `serve.py` keeps each revision in its own folder, so a new revision downloads beside the old one. The old copy is removed only once the new one works, and until then it is the way back.
+
+1. **Publish** the new database: `.venv\Scripts\python.exe scripts/publish_dataset.py` (needs `huggingface_hub` in `.venv` and your Hugging Face login). It prints the new commit id. Write down the old id too: it is the current value of `IPEDS_V2_DATASET_REVISION`.
 2. **Environment:** set `IPEDS_V2_DATASET_REVISION` to the new id, with **Save only**.
-3. **Shell:** `rm -rf /var/data/v2/<old commit id>`, then `df -h /var/data` (at least 3.4G available). Keep `/var/data/v2/logs`.
-4. **Manual Deploy.** The new version downloads (about 1 minute) and the app comes back.
+3. **Shell:** `df -h /var/data` should show at least 4G available. If it doesn't, remove a revision folder that isn't in use (never the one the running app uses, and never `/var/data/v2/logs`).
+4. **Deploy the code** that matches the new database. Auto-Deploy is on, so pushing the commit to `main` starts the deploy; if the code is already pushed, use **Manual Deploy → Deploy latest commit**. The new revision downloads (about 1 minute) while the old deploy keeps serving.
+5. **Logs:** `downloading …`, then `downloaded 3.4x GB`, then `index ready`, then Live. If the log says `NOT STARTING: the database does not match the dictionary`, the code and the revision don't match. The previous deploy keeps serving; check that step 2's id is the one step 1 printed.
+6. **Check** a question on the page (after the Issue 9 revision, "number of computer science bachelor's degrees in the past 10 years in all universities" should answer in a few seconds).
+7. **After a few days of normal use, remove the old copy** (owner decision 2026-12-01), not right after the first check. Until then the old copy is the quick way back. Run `rm -rf /var/data/v2/<old commit id>`, then `df -h /var/data`. Keep `/var/data/v2/logs`.
+
+**Switching back** to the previous version 2, any time before step 7:
+1. **Environment:** set `IPEDS_V2_DATASET_REVISION` back to the old id, with **Save only**.
+2. **Events:** find the previous successful deploy (the commit before this change) and choose **Rollback**. Its data is still on the disk, so it starts without a download.
+
+After step 7 the old copy is gone, but switching back still works: the rollback downloads the old revision again (about 1 minute), because every revision stays on Hugging Face.
 
 The same applies when the 2024-25 provisional release is replaced by its final version.
+
+**Version 1 and version 2 now fit together** (3.13 GB + 3.60 GB on 8 GB). The switching sections above were written for the 4 GB disk and remove the other version's data first. On the 8 GB disk that step (`rm -rf` of the other version's folder) can be skipped, provided `df -h /var/data` shows enough room for the download: 3.2G for version 1, 3.7G for version 2.
 
 ### The hosted log
 

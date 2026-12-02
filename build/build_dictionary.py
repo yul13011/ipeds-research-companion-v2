@@ -23,6 +23,8 @@ What it does, in plain terms:
        measure_years     for every measure and year: where it is stored that year and how many values it has
        rate_years        for every rate and year: how many schools have each of its counts that year
        year_titles       each year's own codebook title for measures whose title names a year
+  4. Indexes the tables in config.INDEX_TABLES (completions and programs offered) on year and their category
+     columns, so a national figure reads only its own rows (Issue 9, 2026-12-01).
 
 No IPEDS convention is decided in this file. It only applies what the dictionary tables say.
 
@@ -1049,6 +1051,36 @@ def full_build(db, folder, verbose=False):
     build_name_clashes(db)
 
 
+def build_query_indexes(db):
+    """An index on (year, category columns) for each table in config.INDEX_TABLES that has category rows in
+    category_codes.csv: the same CAST expressions fetch.Data.column filters on, the column with the most codes
+    first. Without it a national query reads every row of the table, every year (Issue 9: about 9 seconds a year
+    for completions). Rebuilt when the columns change; dropped when a table leaves the list (EAP, 2026-12-01: 72 MB
+    for 0.1 s a year)."""
+    columns = {}
+    for t, c, n in db.execute('SELECT "table", UPPER("column"), COUNT(DISTINCT code) FROM dict_category_codes GROUP BY 1, 2'):
+        columns.setdefault(t, []).append((n, c))
+    old = {name: sql for name, sql in db.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name LIKE 'ix_%_rows'")}
+    made = []
+    for t, cols in sorted(columns.items()):
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (t,)).fetchone():
+            continue
+        if t not in config.INDEX_TABLES:
+            continue
+        real = {r[1].upper(): r[1] for r in db.execute(f'PRAGMA table_info("{t}")')}
+        keys = ", ".join(f'CAST("{real[c]}" AS TEXT)' for n, c in sorted(cols, key=lambda x: (-x[0], x[1])) if c in real)
+        name = f"ix_{t}_rows"
+        sql = f'CREATE INDEX "{name}" ON "{t}" (year, {keys})'
+        if old.pop(name, None) != sql:
+            db.execute(f'DROP INDEX IF EXISTS "{name}"')
+            db.execute(sql)
+        made.append(name)
+    for name in old:                                    # a table that no longer qualifies
+        db.execute(f'DROP INDEX "{name}"')
+    db.commit()
+    return made
+
+
 LAST = {}                                           # what the last build() did, for the command line
 
 
@@ -1068,6 +1100,7 @@ def build(local_db=None, folder=None, verbose=False, full=False, table=None):
         if steps is None:                               # "in progress", so the next run is a full rebuild
             full_build(db, folder, verbose)
             steps = ["full rebuild"]
+        build_query_indexes(db)                         # cheap when nothing changed
         LAST["steps"] = steps
         changes.mark(db, "finished", fresh, only=table)
         if verbose:

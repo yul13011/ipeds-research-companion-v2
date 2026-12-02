@@ -44,6 +44,21 @@ def turn(state):
     return dict(conversation=state["conversation_id"], turn=state["turns"])
 
 
+def timed(step, plan, db, seconds=None):
+    """Run a data step under the time limit (config.QUERY_SECONDS, Issue 9). SQLite checks the clock while a query
+    runs and stops it once the limit has passed; then the result is None. The connection stays usable."""
+    deadline = time.monotonic() + (seconds or config.QUERY_SECONDS)
+    db.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
+    try:
+        return step(plan, db)
+    except sqlite3.OperationalError as e:
+        if "interrupted" in str(e):
+            return None
+        raise
+    finally:
+        db.set_progress_handler(None, 0)
+
+
 def finish(out, state, db, log, row):
     """Turn a resolve outcome into what the page shows, update the conversation, and write the logs."""
     if out["kind"] == "many":                           # several answers: each part's outcome and request in the log
@@ -63,7 +78,12 @@ def finish(out, state, db, log, row):
         return dict(kind="decline", message=out["message"])
     if out["kind"] == "ready":
         plan = out["plan"]
-        result = fetch.fetch(plan, db)
+        result = timed(fetch.fetch, plan, db)
+        if result is None:                              # past the time limit: kept, so a narrower follow-up can edit it
+            state.setdefault("history", []).append(out["request"])
+            state["pending"], state["picker"], state["offers"] = None, None, None
+            row.update(outcome="too_slow", request=out["request"])
+            return dict(kind="decline", message=fetch.say(db, "too slow", seconds=f"{config.QUERY_SECONDS:g}"))
         page = show.render(plan, result, release(db))
         state.setdefault("history", []).append(out["request"])
         state["pending"], state["picker"], state["last_decline"] = None, None, None

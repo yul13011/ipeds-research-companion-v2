@@ -39,6 +39,8 @@ SUMMARY = os.environ.get("IPEDS_SUMMARY", "1") != "0"        # the written summa
 SUMMARY_MODEL = os.environ.get("IPEDS_SUMMARY_MODEL", INTERPRET_MODEL)
 AI_SEARCH = os.environ.get("IPEDS_AI_SEARCH", "1") != "0"   # the model's own search (Part 5d); 0 turns it off
 CALL_SECONDS = float(os.environ.get("IPEDS_CALL_SECONDS", "30"))   # the limit on one model call (owner decision, 2026-11-26)
+QUERY_SECONDS = float(os.environ.get("IPEDS_QUERY_SECONDS", "20"))   # the limit on one answer's data queries (Issue 9)
+INDEX_TABLES = ("C_A", "CDEP")  # indexed on year and their category columns (build_dictionary; owner decision 2026-12-01)
 PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00)}   # US$ per million tokens, in and out
 
 # Local logs. Tests pass their own folder, so they never write here.
