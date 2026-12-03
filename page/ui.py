@@ -4,10 +4,17 @@ Copied from version 1 (agent-redesign/prototype/ui.py, 2026-11-26): its layout, 
 Only the data calls are version 2's: path/answer.py for questions and buttons, tools/ for the codebook search, the
 releases held and the benchmark rates. Left out, as approved: the extract builder (Stage 7), the AI switch, the
 developer settings, and the model-usage panel of the extract builder.
+
+P5 (approved 2026-12-02, decision 9.8): a question runs on its own thread, on a copy of the conversation, while the page
+shows its steps and a Stop button; "How I got this answer" stays under each answer. Also the tester link, the question
+id and who asked in the log, and feedback (thumbs, a comment, and feedback about the app).
 """
+import copy
+import hmac
 import json
+import threading
+import time
 import uuid
-from contextlib import contextmanager
 from pathlib import Path
 
 import streamlit as st
@@ -63,49 +70,173 @@ def clear_conversation():
     s.pop('request_error', None)
 
 
-def show_work_status(slot, message):
-    slot.caption(message)
+def who_for(given, hosted, code):
+    """The tester link (owner decision 2026-12-02): on the host a session is the owner's only when the address has
+    ?tester=<code> matching IPEDS_V2_TESTER_CODE; locally every session is. The code is never logged or shown."""
+    if not hosted:
+        return 'owner'
+    return 'owner' if code and given and hmac.compare_digest(str(given).encode(), code.encode()) else 'user'
 
 
-@contextmanager
-def working_status():
-    slot = st.empty()
-    try:
-        with st.spinner(''):
-            yield lambda step: show_work_status(slot, answer.status(step))
-    finally: slot.empty()
+def set_who():
+    """Decided once, on the session's first run, and kept for the whole session. The code leaves the address bar."""
+    s = st.session_state
+    if 'who' not in s:
+        s.who = who_for(st.query_params.get('tester'), config.HOSTED, config.TESTER_CODE)
+    if 'tester' in st.query_params:
+        del st.query_params['tester']
+
+
+def start_job(pending, conversation, model, who, folder=None):
+    """Runs a question or button on its own thread, on a copy of the conversation (P5). The thread never calls
+    Streamlit: it fills the job's steps, page and error, and sets `done`. Stop sets `stop`: a data query stops at once,
+    and a model call in flight finishes and is logged as "stopped"."""
+    job = dict(pending=pending, question_id=uuid.uuid4().hex[:8], state=copy.deepcopy(conversation), steps=[],
+               stop=threading.Event(), done=threading.Event(), page=None, error=None, start=time.monotonic())
+    log = Log(folder, context=dict(question_id=job['question_id'], who=who), stop=job['stop'])
+
+    def progress(step):
+        job['steps'].append((answer.status(step), round(time.monotonic() - job['start'], 1)))
+
+    def work():
+        try:
+            with answer.stop_on(job['stop']):
+                state, kind = job['state'], pending['type']
+                if kind == 'question':
+                    job['page'] = answer.ask(pending['question'], state, log, model=model, progress=progress)
+                else:
+                    progress('getting')
+                    run = dict(option=answer.choose, offer=answer.take_offer).get(kind, answer.pick_school)
+                    job['page'] = run(pending['index'], state, log)
+        except Exception as exc:                        # an app fault: logged, never shown in detail
+            job['error'] = exc
+            log.question(dict(question=pending.get('question'), outcome='error_app', error=f'{type(exc).__name__}: {exc}'))
+        finally:
+            job['done'].set()
+    job['thread'] = threading.Thread(target=work, daemon=True)
+    job['thread'].start()
+    return job
+
+
+def finish_job(s, job):
+    """Keeps the finished turn. A stopped turn changes nothing in the conversation: only a line in the transcript. A
+    failure leaves no partial result: the turn is not kept and a friendly message is shown, as in version 1."""
+    s['job'] = s['pending_action'] = None
+    question = job['pending']['question']
+    if job['stop'].is_set():
+        page = dict(kind='decline', message=answer.message('stopped'), stopped=True, question_id=job['question_id'])
+    elif job['error'] is not None:
+        s['request_error'] = say('error_app')
+        return
+    else:
+        page = job['page']
+        s['conversation'] = job['state']
+        if page.get('error'):
+            s['request_error'] = say('error_' + page['error'], seconds=int(config.CALL_SECONDS))
+            return
+        for p in page.get('pages') or [page]:           # the summary is written under the table, once
+            p['summary_pending'] = (config.SUMMARY and p['kind'] == 'answer' and bool((p.get('table') or {}).get('rows'))
+                                    and p.get('operation') not in ('define', 'data_exists'))
+        page.update(question_id=job['question_id'], steps=list(job['steps']))
+    s['turns'] = (s['turns'] + [(question, page)])[-30:]
+    s['transcript_revision'] += 1
+
+
+def stop_job():
+    job = st.session_state.get('job')
+    if job and not job['done'].is_set():
+        job['stop'].set()
+
+
+def draw_steps(slot, job):
+    elapsed = time.monotonic() - job['start']
+    with slot.container(), st.status(say('working', seconds=f'{elapsed:.0f}'), expanded=True, state='running'):
+        for label, at in list(job['steps']):
+            st.write(f'{label} ({at:.1f} s)')
 
 
 def run_pending():
-    """Runs the waiting question or button, and keeps the turn. A failure leaves no partial result: the turn is not
-    kept and a friendly message is shown at the top of the chat, as in version 1."""
+    """Runs the waiting question or button on its own thread and draws its steps every 0.25 s, with a Stop button.
+    A rerun while it runs (Stop, or any other click) finds the same job and carries on."""
     s = st.session_state; pending = s.get('pending_action')
     if not pending: return
     s.pop('request_error', None)
-    log = Log()
-    try:
-        with working_status() as progress:
-            progress('finding')
-            if pending['type'] == 'question':
-                page = answer.ask(pending['question'], s.conversation, log, model=s.model_choice, progress=progress)
-            elif pending['type'] == 'option':
-                page = answer.choose(pending['index'], s.conversation, log)
-            elif pending['type'] == 'offer':
-                page = answer.take_offer(pending['index'], s.conversation, log)
-            else:
-                page = answer.pick_school(pending['index'], s.conversation, log)
-        if page.get('error'):
-            s.request_error = say('error_' + page['error'], seconds=int(config.CALL_SECONDS))
-        else:
-            for p in page.get('pages') or [page]:       # the summary is written under the table, once
-                p['summary_pending'] = (config.SUMMARY and p['kind'] == 'answer' and bool((p.get('table') or {}).get('rows'))
-                                        and p.get('operation') not in ('define', 'data_exists'))
-            s.turns = (s.turns + [(pending['question'], page)])[-30:]
-            s.transcript_revision += 1
-    except Exception as exc:                            # an app fault: logged, never shown in detail
-        s.request_error = say('error_app')
-        log.question(dict(question=pending.get('question'), outcome='error_app', error=f'{type(exc).__name__}: {exc}'))
-    s.pending_action = None
+    job = s.get('job')
+    if job is None or job['pending'] is not pending:
+        job = s.job = start_job(pending, s.conversation, s.model_choice, s.who)
+    slot = st.empty()
+    st.button(say('stop_button'), key=f"stop_{job['question_id']}", icon=':material/stop_circle:', on_click=stop_job)
+    while not job['stop'].is_set() and not job['done'].wait(0.25):
+        draw_steps(slot, job)
+    slot.empty()
+    finish_job(s, job)
+
+
+def interpreted_of(page):
+    return ' | '.join(p.get('interpreted') or '' for p in page.get('pages') or [page] if p.get('interpreted'))
+
+
+def send_feedback(s, log, **row):
+    """One feedback row, unless this session has sent its share (config.FEEDBACK_PER_SESSION). True when sent."""
+    if s.get('feedback_sent', 0) >= config.FEEDBACK_PER_SESSION:
+        return False
+    s['feedback_sent'] = s.get('feedback_sent', 0) + 1
+    log.feedback(row)
+    return True
+
+
+def rate(question, page, key):
+    s = st.session_state
+    value = s.get(key)
+    if value is None: return
+    rating = 'up' if value == 1 else 'down'
+    sent = send_feedback(s, Log(context=dict(who=s.who)), question_id=page['question_id'], question=question,
+                         interpreted_as=interpreted_of(page), rating=rating, comment='')
+    s.setdefault('feedback_given', {})[page['question_id']] = dict(rating=rating, sent=sent)
+
+
+def render_trace(page):
+    """"How I got this answer": the steps the page showed while it worked, folded under the answer (P5)."""
+    if not page.get('trace'): return
+    with st.expander(say('trace_title'), icon=':material/manage_search:'):
+        st.markdown('\n'.join(f'- {line}' for line in page['trace']))
+        if page.get('steps'):
+            st.caption(' · '.join(f'{label} {at:.1f} s' for label, at in page['steps']))
+
+
+def render_feedback(question, page):
+    """Thumbs up or down under each answer, then an optional comment. No name or email is asked (P5)."""
+    qid = page.get('question_id')
+    if not qid or page.get('stopped'): return
+    s = st.session_state
+    st.feedback('thumbs', key=f'rating_{qid}', on_change=rate, args=(question, page, f'rating_{qid}'))
+    given = s.get('feedback_given', {}).get(qid)
+    if not given: return
+    if not given['sent']:
+        st.caption(say('feedback_limit')); return
+    if given.get('commented'):
+        st.caption(say('feedback_thanks')); return
+    with st.form(f'comment_{qid}', border=False, clear_on_submit=True):
+        text = st.text_area(say('feedback_comment'), max_chars=2000, height=68, key=f'comment_text_{qid}')
+        if st.form_submit_button(say('feedback_send')) and text.strip():
+            given['sent'] = send_feedback(s, Log(context=dict(who=s.who)), question_id=qid, question=question,
+                                          interpreted_as=interpreted_of(page), rating=given['rating'], comment=text.strip())
+            given['commented'] = given['sent']
+            st.rerun()
+
+
+def render_app_feedback():
+    """"Send feedback about the app", at the bottom of every page (P5)."""
+    s = st.session_state
+    with st.expander(say('app_feedback_title'), icon=':material/feedback:'):
+        if s.get('app_feedback_note'): st.caption(s.app_feedback_note)
+        with st.form('app_feedback', border=False, clear_on_submit=True):
+            text = st.text_area(say('app_feedback_label'), max_chars=4000, height=100, key='app_feedback_text')
+            if st.form_submit_button(say('feedback_send')) and text.strip():
+                sent = send_feedback(s, Log(context=dict(who=s.who)), question_id='', question='', interpreted_as='',
+                                     rating='', comment=text.strip())
+                s.app_feedback_note = say('feedback_thanks' if sent else 'feedback_limit')
+                st.rerun()
 
 
 def example_buttons(topic, prefix, compact=False):
@@ -202,6 +333,8 @@ def render_chat():
                 with st.chat_message('assistant'):
                     render_answer(page, f'answer_{s.transcript_revision}_{i}', latest=(i == len(s.turns) - 1 and not pending),
                                   on_button=queue_button, model=s.model_choice)
+                    render_trace(page)
+                    render_feedback(question, page)
             if pending:
                 with st.chat_message('user'): st.write(pending['question'])
                 pending_slot = st.empty()
@@ -219,7 +352,7 @@ def render_chat():
             collapse.button('›', key='collapse_tools', on_click=toggle_panel, args=('tools_open',), help='Collapse analysis tools panel')
             render_tools()
     if pending_slot is not None:
-        # Redraw the whole workspace before a slow call; the spinner stays in the assistant's bubble.
+        # Redraw the whole workspace before a slow call; the steps and Stop stay in the assistant's bubble.
         with pending_slot.container(), st.chat_message('assistant'):
             run_pending()
         st.rerun()
@@ -295,11 +428,12 @@ def main():
     defaults = {'main_page': 'Explore IPEDS', 'app_banner_open': True, 'transcript_revision': 0, 'turns': [], 'conversation': {},
                 'topic_id': 'admissions', 'topic_open': False, 'active_tool': None, 'pending_action': None,
                 'model_choice': config.INTERPRET_MODEL if config.INTERPRET_MODEL in MODEL_OPTIONS else next(iter(MODEL_OPTIONS)),
-                'session_id': str(uuid.uuid4())}
+                'session_id': str(uuid.uuid4()), 'job': None}
     for k, v in defaults.items():
         if k not in s: s[k] = v
     for panel in ['ideas_open', 'tools_open']:
         if panel not in s: s[panel] = True
+    set_who()
     is_chat = s.main_page == 'Ask & Analyze' and not s.active_tool
     # A persistent header boundary prevents downstream blocks shifting on collapse.
     with st.container(key='app_header'):
@@ -321,3 +455,4 @@ def main():
     elif s.active_tool == 'definitions': render_definitions()
     elif s.active_tool == 'about': render_about()
     else: render_chat()
+    render_app_feedback()

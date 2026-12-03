@@ -99,6 +99,8 @@ def plan(request, plan_, d, say):
         return decline(d, "years", request, wanted=year.get("stated"), what=m0["name"] if m0 else "",
                        held=f"{first} to {last}", asked=year.get("stated") or "",
                        closest=dict(text=f"{m0['name']} for {last}", request=without(request, year=latest)) if m0 else None)
+    if year.get("change") and len(chosen) > 2:          # the change over a period: its first and last year
+        chosen = [chosen[0], chosen[-1]]
     single = len(chosen) == 1 and not year.get("change")
     op = plan_["operation"]
     if not single and (op not in OPERATIONS or (op == "breakdown" and len(plan_["schools"]) > 1)):
@@ -113,6 +115,7 @@ def plan(request, plan_, d, say):
     periods = {y: "; ".join(dict.fromkeys(cohort_period(m, covered, d, y) or fill_years(m.get("period_pattern") or "", y)
                                           for m in plan_["measures"])) for y in chosen}
     plan_["trend"] = dict(years=chosen, change=bool(year.get("change")), membership=membership, periods=periods, single=single,
+                          years_shown=request.get("years_shown"),
                           groups=list(plan_.get("group_names") or []), fixed=plan_.get("peer_members"), latest=years[-1])
     if plan_["members"] is not None and plan_["operation"] != "schools":
         if plan_.get("peer_members") is not None:
@@ -125,8 +128,8 @@ def plan(request, plan_, d, say):
             if len(fixed) < len(request["groups"]) or not request["groups"]:
                 plan_["statements"].append(say("trend today" if membership == "today" else "trend each year"))
                 if membership != "today":               # offered as a button: the same request, today's schools only
-                    plan_["offers"] = [dict(label=say("trend today offer"),
-                                            request=without(request, year=dict(year, membership="today")))]
+                    plan_.setdefault("offers", []).append(dict(label=say("trend today offer"),
+                                                              request=without(request, year=dict(year, membership="today"))))
     return None
 
 
@@ -392,7 +395,7 @@ def run(plan_, db, result, fetch):
             if op in ("schools", "school_vs_group"):
                 for s in plan_["schools"]:
                     v = fetch.school_values(mm, data, [s["id"]]).get(s["id"]) if mm else None
-                    put(("school", s["id"], m["id"]), s["name"] + suffix, unit, y, v, mm is not None)
+                    put(("school", s["id"], key_of(m)), s["name"] + suffix, unit, y, v, mm is not None)
             if op in ("group", "school_vs_group", "split"):
                 scope = members - {s["id"] for s in plan_["schools"]} if op == "school_vs_group" else members
                 name = plan_["scope"] or "Group"
@@ -409,7 +412,7 @@ def run(plan_, db, result, fetch):
                     rows = fetch.group_figure(mm, who, data) if mm else [dict(label=m["name"], value=None)]
                     for g in rows:
                         extra = g["label"][len(m["name"]):] if g["label"].startswith(m["name"]) else ""
-                        put(("group", name, m["id"], extra), name + extra + suffix, unit, y, g["value"], mm is not None)
+                        put(("group", name, key_of(m), extra), name + extra + suffix, unit, y, g["value"], mm is not None)
     marks = {}
     earlier = [(say("as reported", years=", ".join(t["periods"].get(y) or label(y) for y in sorted(ys)), release=label(r)), ys)
                for r, ys in sorted(notes.get("earlier", {}).items())]
@@ -441,6 +444,11 @@ def run(plan_, db, result, fetch):
     result["chart"] = dict(kind="line", x="Year", series=[heading for _, heading, _ in series],
                            unit=series[0][2] if series else None,
                            points=[(label(y), heading, values[key].get(y)) for y in years for key, heading, _ in series])
+    if plan_.get("no_chart"):                           # more schools than a chart shows (owner decision 2026-12-02)
+        result.pop("chart", None)
+    if t.get("years_shown") in ("sum", "average") and len(years) > 1:   # one row for the whole period (Part A)
+        addable = {m["id"] for m in plan_["measures"] if m["unit"] in ("count", "dollars") and not m["rates"]}
+        over_years(t["years_shown"], series, values, years, result, say, addable)
 
 
 def breakdown_year(plan_, m, mm, y, data, members, put, result, say, db):
@@ -489,6 +497,38 @@ def breakdown_year(plan_, m, mm, y, data, members, put, result, say, db):
     if not usable:
         why = say("breakdown why " + (status[0] if status else "not collected"))
         result["notes"].append(say("breakdown not this year", set=b["set"], year=label(y), why=why))
+
+
+def key_of(m):
+    """A series key for a measure: its ID and its category row, so two rows of one measure (full-time and part-time
+    staff from the same table) are two columns, not one (found in the P2 guard, 2026-12-02)."""
+    return (m["id"], json.dumps(m.get("rows") or {}, sort_keys=True))
+
+
+def over_years(how, series, values, years, result, say, addable=()):
+    """Part A (owner decision 2026-12-02): one row for the whole period, the yearly figures summed or averaged. A year
+    with no value is left out and named, never counted as zero; rates and percents are averaged, never added up."""
+    first, last = label(years[0]), label(years[-1])
+    result["rows"] = [[say("years sum row" if how == "sum" else "years average row"), f"{len(years)} years"]]
+    for key, heading, unit in series:
+        got = [values[key][y] for y in years if values[key].get(y) is not None]
+        gone = [y for y in years if values[key].get(y) is None]
+        if how == "sum" and not (len(key) > 2 and key[2][0] in addable):   # counts and dollar amounts only
+            result["rows"][0].append(say("rate not summed cell"))
+            if say("rate not summed") not in result["notes"]:
+                result["notes"].append(say("rate not summed"))
+            continue
+        value = (sum(got) if how == "sum" else sum(got) / len(got)) if got else None
+        result["rows"][0].append(cell_of(value, unit))
+        if gone and got:
+            result["notes"].append(say("years left out", what=heading, years=spans(gone),
+                                       how="total" if how == "sum" else "average"))
+    result["notes"].insert(0, say("years summed" if how == "sum" else "years averaged", n=len(years), first=first, last=last))
+    result.pop("chart", None)
+
+
+def cell_of(value, unit):
+    return None if value is None else (value, unit or "count")
 
 
 def change_row(title, series, values, years):
@@ -636,8 +676,8 @@ def by_change(plan_, db, result, fetch):
 
 def difference(va, vb, unit):
     """The change from va to vb: points for percents, otherwise the difference and the percent change."""
-    if unit == "percent":
-        return f"{vb - va:+.1f} points"
+    if unit == "percent":                               # points, and the percent change (owner decision 2026-12-02)
+        return f"{vb - va:+.1f} points" + (f" ({100 * (vb / va - 1):+.1f}%)" if va > 0 else "")
     money = "$" if unit in ("dollars", "average") else ""
     pct = f" ({100 * (vb / va - 1):+.1f}%)" if va > 0 else ""    # no percent change from zero or below
     return f"{'-' if vb < va else '+'}{money}{abs(vb - va):,.0f}{pct}"

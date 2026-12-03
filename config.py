@@ -57,6 +57,12 @@ DAY_ZONE = "America/New_York"
 QUESTIONS_SHEET = os.environ.get("IPEDS_V2_QUESTIONS_SHEET", "")           # the sheet's ID or address
 SHEET_CREDENTIALS = os.environ.get("IPEDS_V2_GSHEETS_CREDENTIALS", "")      # the service account's JSON key, one string
 SHEET_TAB = os.environ.get("IPEDS_V2_QUESTIONS_WORKSHEET", "questions")
+FEEDBACK_TAB = os.environ.get("IPEDS_V2_FEEDBACK_WORKSHEET", "feedback")   # P5: thumbs and comments
+FEEDBACK_PER_SESSION = int(os.environ.get("IPEDS_V2_FEEDBACK_PER_SESSION", "20"))   # rows one visit may send (P5)
+# The tester link (P5, owner decision 2026-12-02): ?tester=<code> matching this setting makes the session "owner".
+# Never logged or shown. On Render (which sets RENDER), sessions are "user" without it; locally they are "owner".
+TESTER_CODE = os.environ.get("IPEDS_V2_TESTER_CODE", "")
+HOSTED = bool(os.environ.get("RENDER"))
 # The running build, for the sheet's app_version column: Render sets RENDER_GIT_COMMIT on each deploy.
 APP_VERSION = (os.environ.get("IPEDS_APP_VERSION") or os.environ.get("RENDER_GIT_COMMIT") or "")[:12]
 

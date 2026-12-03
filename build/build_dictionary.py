@@ -44,7 +44,7 @@ import config
 
 TABLES = ["measures", "terms", "school_groups", "group_members", "school_nicknames",
           "rates", "category_codes", "year_meaning", "outside_ipeds", "special_codes", "measure_history",
-          "comparability_breaks", "breakdown_exceptions", "word_abbreviations", "glossary", "concepts"]
+          "comparability_breaks", "breakdown_exceptions", "word_abbreviations", "glossary", "concepts", "subjects"]
 BREAK_KINDS = ("definition change", "context")              # comparability_breaks.csv `kind`
 BREAK_STATUS = ("draft", "approved")                        # only approved rows may be shown
 HISTORY_STATUS = ("in use", "to review", "rejected")       # measure_history.csv; only rows in use are used
@@ -53,7 +53,8 @@ FILTER_KINDS = ("column", "universe")                       # groups defined by 
 METHODS = ("sum of counts", "weighted average")            # how a rates.csv row combines schools; see README
 ADDITIVE = "sum of parts"                                   # a breakdown set with no total row or column in the data
 PARENT = "parent"                                           # a set whose parts add up to the row named in their `parent`
-LEVELS = ("total", "family", "series")                      # category_codes.csv `level` (fields of study)
+LEVELS = ("total", "family", "series", "subject")           # category_codes.csv `level` (fields of study); a subject
+SUBJECT_STATUS = ("draft", "approved")                      # comes from subjects.csv; only approved rows are loaded
 MEMBERSHIP = ("", "as of latest year")                      # school_groups.csv `membership`; blank is each year's own list
 
 
@@ -150,9 +151,44 @@ def load_tables(db, folder, names=None):
     name_measures(db)
     if names is not None and "category_codes" not in names:
         return
+    add_subjects(db)
     db.execute("ALTER TABLE dict_category_codes ADD COLUMN in_latest TEXT")
     db.execute("UPDATE dict_category_codes SET in_latest = CASE WHEN in_years(years, (SELECT MAX(year) FROM _tables)) "
                "THEN 'yes' ELSE 'no' END")
+
+
+def add_subjects(db):
+    """subjects.csv (owner decision 9.7): each approved subject becomes a category row of level `subject` whose
+    `sum_of` lists its CIP codes, so it is summed as a CIP series in programs offered is (fetch.Data.parts_of) and
+    named with its codes in "Interpreted as": "Computer science (CIP 11.01 + 11.07)"."""
+    rows = [(t, "CIPCODE", f"S:{s}", s, w, "part", split(c, ";"), y, "subject")
+            for s, w, t, c, y, status in db.execute("SELECT subject, words, \"table\", codes, years, status FROM dict_subjects")
+            if status == "approved"]
+    db.executemany('INSERT INTO dict_category_codes ("table", "column", code, label, synonyms, role, sum_of, years, level) '
+                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [r[:6] + (",".join(r[6]),) + r[7:] for r in rows])
+
+
+def subject_problems(db):
+    """A subject's codes must each be a CIP family or series row of its table, and none may sit inside another (the
+    build refuses overlapping codes: owner decision 9.7)."""
+    problems = []
+    for s, t, codes, status in db.execute('SELECT subject, "table", codes, status FROM dict_subjects'):
+        if status not in SUBJECT_STATUS:
+            problems.append(f"subjects.csv: '{s}' has status '{status}'; it must be one of {SUBJECT_STATUS}")
+        parts = split(codes or "", ";")
+        if not parts:
+            problems.append(f"subjects.csv: '{s}' names no codes")
+        for p in parts:
+            if not db.execute('SELECT 1 FROM dict_category_codes WHERE "table" = ? AND "column" = \'CIPCODE\' AND code = ? '
+                              "AND level IN ('family', 'series')", (t, p)).fetchone():
+                problems.append(f"subjects.csv: '{s}' names {t} CIP {p}, which is not a family or series row")
+        for p in parts:
+            for q in parts:
+                if p != q and p.startswith(q):
+                    problems.append(f"subjects.csv: '{s}' names {p} inside {q}; codes must not overlap")
+        if len(set(parts)) < len(parts):
+            problems.append(f"subjects.csv: '{s}' names a code twice")
+    return problems
 
 
 def name_measures(db):
@@ -315,8 +351,10 @@ def check(db, wording_only=False):
             problems.append(f"breakdown_exceptions.csv: '{name}' is not a breakdown set of {table}")
         if not db.execute("SELECT 1 FROM main.HD WHERE UNITID = ? AND year = ?", (int(unitid), int(year))).fetchone():
             problems.append(f"breakdown_exceptions.csv: school {unitid} is not in the directory for {year}")
+    problems += subject_problems(db)
     for table, column, code, summed, cell in db.execute('SELECT "table", "column", code, sum_of, years FROM '
-                                                        "dict_category_codes WHERE sum_of IS NOT NULL").fetchall():
+                                                        "dict_category_codes WHERE sum_of IS NOT NULL AND "
+                                                        "COALESCE(level, '') <> 'subject'").fetchall():
         rows_then = {c for c, ys in db.execute('SELECT code, years FROM dict_category_codes WHERE "table" = ? AND '
                                                '"column" = ? AND sum_of IS NULL', (table, column)) if ys == cell}
         series = db.execute('SELECT 1 FROM dict_category_codes WHERE "table" = ? AND "column" = ? AND code = ? AND '

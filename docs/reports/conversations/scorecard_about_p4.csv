@@ -1,0 +1,41 @@
+conv,turn,split,question,expect,got,passed,kind,request,page,shape,why,seconds,cost_usd,say
+b01,1,dev,What's the average endowment of private nonprofit universities?,answer,answer,yes,ok,ok,ok,ok,,33.01,0.001629,
+b01,2,dev,Is that the mean or the median?,about|answer,decline,yes,ok,,ok,,,3.22,0.000681,kept
+b02,1,dev,Total enrollment at the Ivy League schools in fall 2024,answer,answer,yes,ok,ok,,,,30.89,0.001473,
+b02,2,dev,Is that all eight added together?,about|answer,decline,yes,ok,,ok,,,3.1,0.000656,kept
+b03,1,dev,Average net price at Big Ten public universities,answer,answer,yes,ok,ok,,ok,,31.39,0.001326,
+b03,2,dev,How many schools are included?,about|answer,decline,yes,ok,,ok,,,5.21,0.000611,kept
+b03,3,dev,Which ones?,about|answer,decline,no,ok,,FAIL,,page: missing 'University of Michigan|Ohio State',5.53,0.000714,kept
+b04,1,dev,Ohio State enrollment,answer,answer,yes,ok,ok,ok,,,27.54,0.001038,
+b04,2,dev,Which year is that?,about|answer,decline,yes,ok,,ok,,,3.9,0.000722,kept
+b04,3,dev,Does that include part-time students?,about|answer,decline,yes,ok,,ok,,,6.36,0.001023,kept
+b05,1,dev,What's Yale's graduation rate?,answer,answer,yes,ok,ok,,,,10.17,0.000816,
+b05,2,dev,Is that the 4-year or 6-year rate?,about|answer,decline,yes,ok,,ok,,,4.56,0.000721,dropped
+b05,3,dev,Does that include transfer students?,about|answer,decline,yes,ok,,ok,,,4.76,0.000993,kept
+b06,1,dev,How much does it cost to attend Northwestern?,answer|clarify,picker,yes,ok,,ok,,,6.56,0.000978,
+b06,2,dev,Is that before or after financial aid?,about|answer,decline,no,ok,,FAIL,,page: missing 'before|published',6.44,0.000904,kept
+b07,1,dev,"Graduation rates for the Ivy League and MIT, Stanford and Caltech",answer,answer,yes,ok,ok,,ok,,12.94,0.001665,
+b07,2,dev,Why is one of them missing?,about|answer|decline,decline,yes,ok,,ok,,,7.28,0.001257,kept
+b08,1,dev,How many bachelor's degrees did Spelman award in 2023-24?,answer,answer,yes,ok,ok,ok,,,11.14,0.001443,
+b08,2,dev,Where does that number come from?,about|answer,decline,yes,ok,,ok,,,5.41,0.000788,kept
+b09,1,dev,Admission rate at Bowdoin,answer,answer,yes,ok,ok,ok,,,7.0,0.000625,
+b09,2,dev,How is that calculated?,about|answer,decline,yes,ok,,ok,,,6.25,0.0006,kept
+b10,1,dev,What's the average starting salary of MIT graduates?,decline,decline,yes,ok,,ok,,,7.06,0.00129,kept
+b10,2,dev,Why can't you show that?,about|answer|decline,decline,yes,ok,,ok,,,4.82,0.000386,dropped
+b10,3,dev,What can you show instead?,answer|clarify|decline,clarify,no,ok,,FAIL,,page: missing 'net price|graduation|cost',3.29,0.000439,
+b11,1,dev,How many students are majoring in history at Brown?,answer|decline,picker,no,FAIL,,ok,,kind: got picker,18.69,0.002836,kept
+b11,2,dev,"ok, do that",answer,clarify,no,FAIL,,FAIL,,kind: got clarify; page: missing 'History',4.74,0.00039,
+b12,1,dev,Compare Michigan and Wisconsin graduation rates,answer|clarify,many,yes,ok,,,,,12.24,0.00137,
+b12,2,dev,Did you use the main campuses?,about|answer,decline,no,ok,,FAIL,,page: missing 'Ann Arbor|Madison|main campus',4.46,0.000644,kept
+b13,1,dev,What share of revenue comes from tuition at public flagships on average?,answer,answer,yes,ok,ok,ok,,,10.82,0.00148,
+b13,2,dev,Is that weighted by school size?,about|answer,decline,yes,ok,,ok,,,3.68,0.000593,kept
+b14,1,dev,How many computer science degrees did Yale award in 2023-24?,answer,answer,yes,ok,ok,ok,,,9.26,0.001372,
+b14,2,dev,That seems low. Are you sure?,about|answer,decline,yes,ok,,ok,,,6.4,0.000659,kept
+b15,1,dev,Endowment per student for liberal arts colleges in New England,answer,answer,yes,ok,ok,,,,11.53,0.001624,
+b15,2,dev,Why is Amherst so high?,about|answer|decline,decline,yes,ok,,ok,,,5.45,0.000746,kept
+b16,1,dev,Is that the median?,about|clarify|decline,decline,yes,ok,,ok,,,6.63,0.000705,dropped
+b17,1,dev,Average net price at Georgia Tech,answer,answer,yes,ok,ok,,,,8.56,0.001151,
+b17,2,dev,What does net price mean here?,about|answer,answer,yes,ok,,ok,,,6.46,0.000809,
+b18,1,dev,Harvard's endowment over the last 5 years,answer,answer,yes,ok,ok,,ok,,10.76,0.001344,
+b18,2,dev,Is that adjusted for inflation?,about|answer,decline,yes,ok,,ok,,,2.57,0.000743,kept
+b18,3,dev,Add Yale and Princeton,answer,answer,yes,ok,ok,,ok,,11.54,0.001641,

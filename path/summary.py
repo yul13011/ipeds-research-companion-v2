@@ -18,6 +18,11 @@ Write two or three plain sentences. Use only numbers that appear in the table or
 show. Do not interpret, explain causes, judge, or add anything the table and its notes do not say. No headings or lists."""
 
 NUMBER = re.compile(r"(?<![\w.])-?\$?\d[\d,]*(?:\.\d+)?%?(?:\s*(?:million|billion))?", re.IGNORECASE)
+YEAR_LABEL = re.compile(r"\b(\d\d)(\d\d)-(\d\d)\b")   # "2023-24" is the years 2023 and 2024 (P4)
+
+
+def years_spelled(text):
+    return YEAR_LABEL.sub(r"\1\2 \1\3", str(text))
 
 
 def result_text(page):
@@ -47,15 +52,31 @@ def numbers_check(text, sources):
     there. General: it checks any written text against any result."""
     known = []
     for s in sources:
-        for token in NUMBER.findall(str(s)):
+        for token in NUMBER.findall(years_spelled(s)):
             known.append(value_of(token)[0])
     missing = []
-    for token in NUMBER.findall(text or ""):
+    for token in NUMBER.findall(years_spelled(text or "")):
         value, decimals, scale = value_of(token)
         tolerance = 0.5 * 10 ** -decimals * scale + 1e-9      # what rounding to the digits written allows
         if not any(abs(value - k) <= tolerance for k in known):
             missing.append(token.strip())
     return missing
+
+
+def check_say(text, from_tags, unknown, sources):
+    """Change B (owner decision 2026-12-02): the model's short reply, kept only if every number in it is in `sources`
+    (the last answer, and this one) and, when it says anything about IPEDS, it names an outside-IPEDS row, concept or
+    glossary entry from the shortlist in say_from. Returns (text or None, why it was dropped or None)."""
+    if not text:
+        return None, None
+    missing = numbers_check(text, sources)
+    if missing:
+        return None, "numbers not in the answer: " + ", ".join(missing)
+    if unknown:
+        return None, "say_from tags not on the shortlist: " + ", ".join(unknown)
+    if "IPEDS" in text and not from_tags:
+        return None, "a statement about IPEDS without its dictionary row"
+    return text, None
 
 
 def sources_of(page):

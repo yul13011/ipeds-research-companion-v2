@@ -77,6 +77,8 @@ def update(db, folder, bd, only=None, verbose=False):
     files = [n for n in bd.TABLES if old.get(f"file:{n}") != new[f"file:{n}"]]
     if only is not None:
         files = [only]
+    if {"subjects", "category_codes"} & set(files):      # subjects are category rows: the two load together
+        files = list(dict.fromkeys(files + ["category_codes", "subjects"]))
     years = sorted(int(k[5:]) for k in new if k.startswith("data:") and old.get(k) != new[k])
     if only is not None:
         years = []

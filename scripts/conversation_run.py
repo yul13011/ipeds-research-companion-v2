@@ -3,6 +3,8 @@
     .venv\\Scripts\\python.exe scripts/conversation_run.py --yes --model haiku              # 4 workers
     .venv\\Scripts\\python.exe scripts/conversation_run.py --yes --model sonnet --name sonnet_base
     .venv\\Scripts\\python.exe scripts/conversation_run.py --yes --model haiku --split test   # held-back third only
+    .venv\\Scripts\\python.exe scripts/conversation_run.py --yes --model haiku --name haiku_new --source finance coverage manual
+    .venv\\Scripts\\python.exe scripts/conversation_run.py --yes --model haiku --source conversation   # the 31 alone
 
 Each conversation runs in order with its history, as on the page; conversations run side by side. Each turn's
 full page (every table row), its requests, time and cost go to logs/conversations/<name>/turns.jsonl; the app's own
@@ -29,10 +31,10 @@ from stage4_run import FILES, merge, patient
 
 
 
-def conversations(split=None):
+def conversations(split=None, sources=None):
     by = {}
-    for r in evaluation.conversations():
-        if split in (None, r["split"]):
+    for r in evaluation.conversations(include_new=bool(sources)):   # new rows run when their source is named
+        if split in (None, r["split"]) and (not sources or r["source"] in sources):
             by.setdefault(r["conv"], []).append((int(r["turn"]), r["question"]))
     return [(conv, sorted(turns)) for conv, turns in by.items()]
 
@@ -65,7 +67,8 @@ def run_conversation(job):
                        requests=[q for r in rows for q in ([r.get("request")] + [p.get("request") for p in r.get("parts") or []]) if q],
                        options=first.get("options"), model=first.get("model"), model_seconds=first.get("model_seconds"),
                        tokens_in=first.get("tokens_in"), tokens_out=first.get("tokens_out"),
-                       cost_usd=round((first.get("cost_usd") or 0) + sum(spent), 6), rate_waits=waits)
+                       cost_usd=round((first.get("cost_usd") or 0) + sum(spent), 6), rate_waits=waits,
+                       say=first.get("say"), say_dropped=first.get("say_dropped"))   # change B: the reply, kept or not
             out.write(json.dumps(rec, default=str) + "\n")
             out.flush()
             print(f"{conv}.{turn} {page['kind']:<9} {rec['seconds']:>5}s  {question[:70]}", flush=True)
@@ -78,6 +81,8 @@ def main():
     parser.add_argument("--model", choices=[m.lower() for m in config.MODELS], required=True)
     parser.add_argument("--name", help="run folder under logs/conversations (default: the model)")
     parser.add_argument("--split", choices=("dev", "test"), help="only this part of the set")
+    parser.add_argument("--source", nargs="+", choices=evaluation.CONVERSATION_STYLE,
+                        help="only these sources, e.g. --source finance coverage manual for the new rows' own baseline")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     if not args.yes:
@@ -88,7 +93,7 @@ def main():
     for name in FILES:
         (folder / name).unlink(missing_ok=True)
     shutil.rmtree(folder / "parts", ignore_errors=True)
-    jobs = [(i, conv, turns, str(folder / "parts" / f"{i:04d}"), model) for i, (conv, turns) in enumerate(conversations(args.split))]
+    jobs = [(i, conv, turns, str(folder / "parts" / f"{i:04d}"), model) for i, (conv, turns) in enumerate(conversations(args.split, args.source))]
     start = time.time()
     if args.workers <= 1:
         for job in jobs:

@@ -1,38 +1,52 @@
 {
  "question": "add Northeastern",
  "reply": {
-  "kind": "edit",
-  "request": null,
-  "edit": {
-   "changes": [
+  "kind": "request",
+  "request": {
+   "operation": "schools",
+   "measures": [
     {
-     "field": "schools",
-     "action": "add"
+     "id": "DRVGR.GBA6RTT",
+     "row": []
     }
    ],
-   "values": {
-    "operation": "schools",
-    "measures": [],
-    "schools": [
-     {
-      "name": "Northeastern",
-      "id": null
-     }
-    ],
-    "groups": [],
-    "peers_of": null,
-    "conditions": [],
-    "breakdown": null,
-    "split_by": null,
-    "sort": null,
-    "year": {
-     "stated": null,
-     "kind": null
+   "schools": [
+    {
+     "name": "RIT",
+     "id": 195003
     },
-    "topic": null,
-    "readings": []
-   }
+    {
+     "name": "WPI",
+     "id": 168421
+    },
+    {
+     "name": "Drexel",
+     "id": 212054
+    },
+    {
+     "name": "Northeastern",
+     "id": null
+    }
+   ],
+   "groups": [],
+   "peers_of": null,
+   "conditions": [],
+   "breakdown": null,
+   "split_by": null,
+   "sort": null,
+   "year": {
+    "stated": null,
+    "kind": null
+   },
+   "topic": null,
+   "readings": [
+    {
+     "term": "graduation rate",
+     "reading": "Bachelor's degree within six years"
+    }
+   ]
   },
+  "edit": null,
   "options": [],
   "chosen": [],
   "decline": null
@@ -76,6 +90,6 @@
  },
  "expect": "picker",
  "adapted_to_tags": [],
- "source": "live smoke test, Sonnet, 2026-11-16",
+ "source": "live smoke test, Sonnet, 2026-11-16; rewritten 2026-12-02 as the complete request change A asks for (what the model wrote then is kept in model_wrote)",
  "after": "real_b_compare_grad"
 }

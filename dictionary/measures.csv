@@ -74,7 +74,7 @@ ADMISSIONS TEST SCORES - Scores on standardized admissions tests or special admi
 
 SAT (SCHOLASTIC APTITUDE TEST) - An examination administered by the Educational Testing Service and used to predict the facility with which an individual will progress in learning college-level academic subjects. 
 
-ACT (AMERICAN COLLEGE TESTING PROGRAM) - The ACT assessment program measures educational development and readiness to pursue college-level coursework in English, mathematics, natural science, and social studies. Student performance does not reflect innate ability and is influenced by a student's educational preparedness.",Disc,N,one row per school,coded,,1,yes,,,,,,,,,,,,
+ACT (AMERICAN COLLEGE TESTING PROGRAM) - The ACT assessment program measures educational development and readiness to pursue college-level coursework in English, mathematics, natural science, and social studies. Student performance does not reflect innate ability and is influenced by a student's educational preparedness.",Disc,N,one row per school,coded,,1,yes,,,,test score requirements; test requirements; test optional; test blind,,,,,,,,
 ADM,ADMCON8,English Proficiency Test,"Please select the option that best describes how your institution uses any of the following data in its undergraduate selection process.
 
  Admissions considerations - This question refers to the admission policy for entering first-time undergraduate students. Indicate the types of considerations that are used as part of the selection process for entering first-time degree/certificate-seeking students. For each, select one of the following options:
@@ -1024,7 +1024,7 @@ For more information on allocation factors see
 Parent/child allocation factor - Completions in the reponse status section.
 
 
-Associate's degree - An award that normally requires at least 2 but less than 4 years of full-time equivalent college work.",Cont,N,one row per school,count,,1,yes,,,,associate's degrees awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 3; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
+Associate's degree - An award that normally requires at least 2 but less than 4 years of full-time equivalent college work.",Cont,N,one row per school,count,,1,yes,,,,associate's degrees; associate's degrees awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 3; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
 DRVC,BASDEG,Bachelor's degree,"Bachelor's degree awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey Grand total (CTOTALT) for first majors(MAJORNUM=1) and Bachelor's degree (AWLEVEL=5) and the sum of all 6-digit CIP programs (CIPCODE=99).
@@ -1035,7 +1035,7 @@ Parent/child allocation factor - Completions in the reponse status section.
 
 
 
-Bachelor's degree - An award (baccalaureate or equivalent degree, as determined by the Secretary, U.S. Department of Education) that normally requires at least 4 but not more than 5 years of full-time equivalent college-level work. This includes all bachelor's degrees conferred in a 5-year cooperative (work-study) program. A cooperative plan provides for alternate class attendance and employment in business, industry, or government; thus, it allows students to combine actual work experience with their college studies. Also includes bachelor's degrees in which the normal 4 years of work are completed in 3 years",Cont,N,one row per school,count,,1,yes,,,,bachelor's degrees awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 5; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
+Bachelor's degree - An award (baccalaureate or equivalent degree, as determined by the Secretary, U.S. Department of Education) that normally requires at least 4 but not more than 5 years of full-time equivalent college-level work. This includes all bachelor's degrees conferred in a 5-year cooperative (work-study) program. A cooperative plan provides for alternate class attendance and employment in business, industry, or government; thus, it allows students to combine actual work experience with their college studies. Also includes bachelor's degrees in which the normal 4 years of work are completed in 3 years",Cont,N,one row per school,count,,1,yes,,,,bachelor's degrees; bachelor's degrees awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 5; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
 DRVC,MASDEG,Master's degree,"Master's degee awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey Grand total (CTOTALT) for first majors(MAJORNUM=1) and Master's degree (AWLEVEL=7) and the sum of all 6-digit CIP programs (CIPCODE=99).
@@ -1046,7 +1046,7 @@ Parent/child allocation factor - Completions in the reponse status section.
 
 
 
-Master's degree  An award that requires the successful completion of a program of study of at least the full-time equivalent of 1 but not more than 2 academic years of work beyond the bachelor's degree",Cont,N,one row per school,count,,1,yes,,,,master's degrees awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 7; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
+Master's degree  An award that requires the successful completion of a program of study of at least the full-time equivalent of 1 but not more than 2 academic years of work beyond the bachelor's degree",Cont,N,one row per school,count,,1,yes,,,,master's degrees; master's degrees awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 7; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
 DRVC,DOCDEGRS,Doctor's degree - research/scholarship,"Doctor's degree - research/scholarship awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey Grand total (CTOTALT) for first majors(MAJORNUM=1) and Doctor's degree research/scholarship (AWLEVEL=17) and the sum of all 6-digit CIP programs (CIPCODE=99).
@@ -1055,7 +1055,7 @@ If institution submits data for more than one institution (parent/child) the tot
 For more information on allocation factors see
 Parent/child allocation factor - Completions in the reponse status section.
 
-Doctor's degree - research/scholarship (new classification) - A Ph.D. or other doctor's degree that requires advanced work beyond the master’s level, including the preparation and defense of a dissertation based on original research, or the planning and execution of an original project demonstrating substantial artistic or scholarly achievement. Some examples of this type of degree may include Ed.D., D.M.A., D.B.A., D.Sc., D.A., or D.M, and others, as designated by the awarding institution.",Cont,N,one row per school,count,,1,yes,,,,completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 17; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
+Doctor's degree - research/scholarship (new classification) - A Ph.D. or other doctor's degree that requires advanced work beyond the master’s level, including the preparation and defense of a dissertation based on original research, or the planning and execution of an original project demonstrating substantial artistic or scholarly achievement. Some examples of this type of degree may include Ed.D., D.M.A., D.B.A., D.Sc., D.A., or D.M, and others, as designated by the awarding institution.",Cont,N,one row per school,count,,1,yes,,,,research doctorates awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 17; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
 DRVC,DOCDEGPP,Doctor's degree - professional practice,"Doctor's degree - professional practice awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey Grand total (CTOTALT) for first majors(MAJORNUM=1) and Doctor's degree professional practice (AWLEVEL=18) and the sum of all 6-digit CIP programs (CIPCODE=99).
@@ -1064,7 +1064,7 @@ If institution submits data for more than one institution (parent/child) the tot
 For more information on allocation factors see
 Parent/child allocation factor - Completions in the reponse status section.
 
-Doctor's degree - professional practice A doctor's degree that is conferred upon completion of a program providing the knowledge and skills for the recognition, credential, or license required for professional practice. The degree is awarded after a period of study such that the total time to the degree, including both pre-professional and professional preparation, equals at least six full-time equivalent academic years. Some of these degrees were formerly classified as “first-professional” and may include: Chiropractic (D.C. or D.C.M.); Dentistry (D.D.S. or D.M.D.); Law (L.L.B. or J.D.); Medicine (M.D.); Optometry (O.D.); Osteopathic Medicine (D.O); Pharmacy (Pharm.D.); Podiatry (D.P.M., Pod.D., D.P.); or, Veterinary Medicine (D.V.M.), and others, as designated by the awarding institution.",Cont,N,one row per school,count,,1,yes,,,,completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 18; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
+Doctor's degree - professional practice A doctor's degree that is conferred upon completion of a program providing the knowledge and skills for the recognition, credential, or license required for professional practice. The degree is awarded after a period of study such that the total time to the degree, including both pre-professional and professional preparation, equals at least six full-time equivalent academic years. Some of these degrees were formerly classified as “first-professional” and may include: Chiropractic (D.C. or D.C.M.); Dentistry (D.D.S. or D.M.D.); Law (L.L.B. or J.D.); Medicine (M.D.); Optometry (O.D.); Osteopathic Medicine (D.O); Pharmacy (Pharm.D.); Podiatry (D.P.M., Pod.D., D.P.); or, Veterinary Medicine (D.V.M.), and others, as designated by the awarding institution.",Cont,N,one row per school,count,,1,yes,,,,professional doctorates awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 18; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
 DRVC,DOCDEGOT,Doctor's degree - other,"Doctor's degree - other awarded between July 1, 2023 and June 30, 2024
  
 This variable is derived directly from the completions survey Grand total (CTOTALT) for first majors(MAJORNUM=1) and Doctor's degree other(AWLEVEL=19) and the sum of all 6-digit CIP programs (CIPCODE=99).
@@ -1073,7 +1073,7 @@ If institution submits data for more than one institution (parent/child) the tot
 For more information on allocation factors see
 Parent/child allocation factor - Completions in the reponse status section.
 
-A doctor's degree that does not meet the definition of a doctor’s degree - research/scholarship or a doctor’s degree - professional practice.",Cont,N,one row per school,count,,1,yes,,,,completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 19; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
+A doctor's degree that does not meet the definition of a doctor’s degree - research/scholarship or a doctor’s degree - professional practice.",Cont,N,one row per school,count,,1,yes,,,,other doctorates awarded; completions; awards conferred,,C_A.CTOTALT where AWLEVEL = 19; CIPCODE = 99; MAJORNUM = 1,Degrees by level,sum of parts,,,,
 DRVC,CERT1,Certificates of less than 1 year,"Postsecondary award, certificate, or diploma of less than 1 year awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey Grand total (CTOTALT) for first majors(MAJORNUM=1) and Certificates of less-than 1-year (AWLEVEL=1) and the sum of all 6-digit CIP programs (CIPCODE=99).
@@ -1150,7 +1150,7 @@ If institution submits data for more than one institution (parent/child) the tot
 
 For more information on allocation factors see Parent/child allocation factor - Completions in the reponse status section.
 
-Associate's degree - An award that normally requires at least 2 but less than 4 years of full-time equivalent college work.",Cont,N,one row per school,count,,1,yes,,,,completers,,,,,,,,
+Associate's degree - An award that normally requires at least 2 but less than 4 years of full-time equivalent college work.",Cont,N,one row per school,count,,1,yes,,,,associate's graduates; students who earned an associate's degree; completers,,,,,,,,
 DRVC,SBASDEG,Number of students receiving a Bachelor's degree,"Number of students receiving a Bachelor's degee awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey on number of students receiving awards/degrees by award level. Variable is equal to Grand total (CSTOTLT) and Bachelor's degree (AWLEVELC=5).
@@ -1159,7 +1159,7 @@ If institution submits data for more than one institution (parent/child) the tot
 
 For more information on allocation factors see Parent/child allocation factor - Completions in the reponse status section.
 
-Bachelor's degree - An award (baccalaureate or equivalent degree, as determined by the Secretary, U.S. Department of Education) that normally requires at least 4 but not more than 5 years of full-time equivalent college-level work. This includes all bachelor's degrees conferred in a 5-year cooperative (work-study) program. A cooperative plan provides for alternate class attendance and employment in business, industry, or government; thus, it allows students to combine actual work experience with their college studies. Also includes bachelor's degrees in which the normal 4 years of work are completed in 3 years",Cont,N,one row per school,count,,1,yes,,,,completers,,,,,,,,
+Bachelor's degree - An award (baccalaureate or equivalent degree, as determined by the Secretary, U.S. Department of Education) that normally requires at least 4 but not more than 5 years of full-time equivalent college-level work. This includes all bachelor's degrees conferred in a 5-year cooperative (work-study) program. A cooperative plan provides for alternate class attendance and employment in business, industry, or government; thus, it allows students to combine actual work experience with their college studies. Also includes bachelor's degrees in which the normal 4 years of work are completed in 3 years",Cont,N,one row per school,count,,1,yes,,,,bachelor's graduates; students who earned a bachelor's degree; completers,,,,,,,,
 DRVC,SMASDEG,Number of students receiving a Master's degree,"Number of students receiving a Master's degee awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey on number of students receiving awards/degrees by award level. Variable is equal to Grand total (CSTOTLT) and Master's degree (AWLEVELC=7).
@@ -1168,7 +1168,7 @@ If institution submits data for more than one institution (parent/child) the tot
 
 For more information on allocation factors see Parent/child allocation factor - Completions in the reponse status section.
 
-Master's degree  An award that requires the successful completion of a program of study of at least the full-time equivalent of 1 but not more than 2 academic years of work beyond the bachelor's degree",Cont,N,one row per school,count,,1,yes,,,,completers,,,,,,,,
+Master's degree  An award that requires the successful completion of a program of study of at least the full-time equivalent of 1 but not more than 2 academic years of work beyond the bachelor's degree",Cont,N,one row per school,count,,1,yes,,,,master's graduates; students who earned a master's degree; completers,,,,,,,,
 DRVC,SDOCDEG,Number of students receiving a Doctor's degree,"Number of students receiving Doctor's degree awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey on number of students receiving awards/degrees by award level. Variable is equal to Grand total (CSTOTLT) for Doctor's degree (AWLEVELC=9).
@@ -1179,7 +1179,7 @@ For more information on allocation factors see Parent/child allocation factor - 
 
 Doctor's degree - research/scholarship(new classification) - A Ph.D. or other doctor's degree that requires advanced work beyond the master’s level, including the preparation and defense of a dissertation based on original research, or the planning and execution of an original project demonstrating substantial artistic or scholarly achievement. Some examples of this type of degree may include Ed.D., D.M.A., D.B.A., D.Sc., D.A., or D.M, and others, as designated by the awarding institution.
 
-Doctor's degree - professional practice - A doctor's degree that is conferred upon completion of a program providing the knowledge and skills for the recognition, credential, or license required for professional practice. The degree is awarded after a period of study such that the total time to the degree, including both pre-professional and professional preparation, equals at least six full-time equivalent academic years. Some of these degrees were formerly classified as first-professional and may include: Chiropractic (D.C. or D.C.M.); Dentistry (D.D.S. or D.M.D.); Law (L.L.B. or J.D.); Medicine (M.D.); Optometry (O.D.); Osteopathic Medicine (D.O); Pharmacy (Pharm.D.); Podiatry (D.P.M., Pod.D., D.P.); or, Veterinary Medicine (D.V.M.), and others, as designated by the awarding institution.",Cont,N,one row per school,count,,1,yes,,,,completers,,,,,,,,
+Doctor's degree - professional practice - A doctor's degree that is conferred upon completion of a program providing the knowledge and skills for the recognition, credential, or license required for professional practice. The degree is awarded after a period of study such that the total time to the degree, including both pre-professional and professional preparation, equals at least six full-time equivalent academic years. Some of these degrees were formerly classified as first-professional and may include: Chiropractic (D.C. or D.C.M.); Dentistry (D.D.S. or D.M.D.); Law (L.L.B. or J.D.); Medicine (M.D.); Optometry (O.D.); Osteopathic Medicine (D.O); Pharmacy (Pharm.D.); Podiatry (D.P.M., Pod.D., D.P.); or, Veterinary Medicine (D.V.M.), and others, as designated by the awarding institution.",Cont,N,one row per school,count,,1,yes,,,,doctoral graduates; students who earned a doctor's degree; completers,,,,,,,,
 DRVC,SCERT1A,Number of students receiving certificates of less than 12 weeks,"Number of students receiving postsecondary awards, certificates, or diplomas of less than 300 clock,  9 semester/trimester credit  or 13 quarter credit hours awarded between July 1, 2023 and June 30, 2024 
 
 This variable is derived directly from the completions survey on number of students receiving awards/degrees by award level.  Variable is equal to Grand total (CSTOTLT) ) and certificates of less-than 1-year (AWLEVELC=11). 
@@ -5612,7 +5612,7 @@ COST1,RMBRDAMT,Combined food and housing charge,"What are the typical food and h
 Combined food and housing charge (applicable only if institution CANNOT separate food and housing charges.)
 
 Food charges (formerly board charges) - 	Charges assessed students for an academic year for meals.
-Housing charges (formerly room charges)	The charges for an academic year for housing accommodations for a typical student sharing a room with one other student.",Cont,N,one row per school,average,,2,yes,,,,,,,,,,,,
+Housing charges (formerly room charges)	The charges for an academic year for housing accommodations for a typical student sharing a room with one other student.",Cont,N,one row per school,average,,2,yes,,,"Combined food and housing charge, only where a school charges one combined amount (room and board is the on-campus food and housing price)",,,,,,,,,
 COST1,TUITION1,In-district average tuition for full-time undergraduates,"Charges to full-time undergraduate students for the full academic year 2024-25 
 
 In-district average tuition
@@ -12884,7 +12884,7 @@ IC,DSTNUGC,Undergraduate level distance education courses offered,"Please indica
 
 Undergraduate level distant education courses
 
-Distance education course	 - A course in which the instructional content is delivered exclusively via distance education.  Requirements for coming to campus for orientation, testing, or academic support services do not exclude a course from being classified as distance education.",Disc,N,one row per school,coded,,2,yes,,,,undergrad,,,,,,,,
+Distance education course	 - A course in which the instructional content is delivered exclusively via distance education.  Requirements for coming to campus for orientation, testing, or academic support services do not exclude a course from being classified as distance education.",Disc,N,one row per school,coded,,2,yes,,,,undergrad; offers distance education to undergraduates; online courses for undergraduates,,,,,,,,
 IC,DSTNUGP,Undergraduate level distance education programs offered,"Please indicate at what level(s) your institution does or does not offer distance education courses and/or distance education programs. Check all that apply.
 
 Undergraduate level distant education progams
@@ -13839,7 +13839,7 @@ Bachelor's degrees
 Master's degrees 
 Doctor's degrees (combines research, professional practice and other doctoral)
 Postbaccalaureate and post-master's certificates",Disc,N,many rows per school,coded,,3,yes,,,,,,,,,,,,
-C_C,CSTOTLT,Grand total,"Number of students receiving awards/degrees conferred between July 1, 2023 and June 30, 2024 to all recipients, across all race/ethnicities and both genders",Cont,N,many rows per school,count,,3,yes,,,"Students receiving awards or degrees, by award level",,,,,,,,,
+C_C,CSTOTLT,Grand total,"Number of students receiving awards/degrees conferred between July 1, 2023 and June 30, 2024 to all recipients, across all race/ethnicities and both genders",Cont,N,many rows per school,count,,3,yes,,,"Students receiving awards or degrees, by award level",graduates; completers; students who earned a degree or certificate,,,,,,,,
 C_C,CSTOTLM,Grand total men,"Number of men receiving awards/degrees  conferred between July 1, 2023 and June 30, 2024",Cont,N,many rows per school,count,,3,yes,,,,,,,By gender,CSTOTLT,,,,
 C_C,CSTOTLW,Grand total women,"Number of women receiving awards/degrees  conferred between July 1, 2023 and June 30, 2024",Cont,N,many rows per school,count,,3,yes,,,,,,,By gender,CSTOTLT,,,,
 C_C,CSAIANT,American Indian or Alaska Native total,"Number of American Indian or Alaska Native men and women receiving awards/degrees conferred between July 1, 2023 and June 30, 2024. 

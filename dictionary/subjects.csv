@@ -1,0 +1,25 @@
+subject,words,table,codes,years,status,note
+Computer science,computer science; CS; comp sci,C_A,11.01; 11.07,,approved,Owner decision 9.7: many schools (Yale among them) report computer science under 11.01; Interpreted as names both codes
+Economics,economics; econ,C_A,45.06,,approved,Owner decision 9.7: 45.06 only
+Business economics,business economics; managerial economics,C_A,52.06,,approved,Owner decision 9.7
+Nursing,nursing; nursing degrees,C_A,51.38,,approved,Owner decision 9.7: 51.38 only (registered nursing and above)
+Practical nursing,practical nursing; LPN; vocational nursing,C_A,51.39,,approved,Owner decision 9.7: mainly practical nursing certificates
+Engineering,engineering,C_A,14,,approved,The engineering family
+Engineering and engineering technology,engineering technology,C_A,14; 15,,approved,Engineering plus engineering technologies
+Business,business,C_A,52,,approved,The business family
+Mathematics and statistics,math and stats; mathematics and statistics,C_A,27,,approved,"The family; ""math"" stays on 27.01"
+Statistics,statistics; stats,C_A,27.05,,approved,
+Data science,data science,C_A,30.70,2020-2024,approved,Exists from CIP 2020 (2020-21)
+Psychology,psychology; psych,C_A,42,,approved,The psychology family
+Education,education; teaching,C_A,13,,approved,The education family
+Communication and journalism,communications; journalism,C_A,09,,approved,The communication family
+Public health,public health,C_A,51.22,,approved,
+Social work,social work,C_A,44.07,,approved,
+Accounting,accounting,C_A,52.03,,approved,
+Finance,finance major; finance degrees,C_A,52.08,,approved,"Owner decision 9.7: these words only, so ""finance"" the survey is not read as the major"
+Pharmacy,pharmacy,C_A,51.20,,approved,
+Physical sciences,physical sciences,C_A,40,,approved,The family; chemistry and physics keep their own series
+Kinesiology,kinesiology; exercise science,C_A,31.05,,approved,Renamed in CIP 2020; same code
+Information technology,IT; information technology,C_A,11.02; 11.03; 11.04; 11.05; 11.06; 11.08; 11.09; 11.10; 11.99,,approved,Owner decision 9.7: family 11 without 11.01 and 11.07 (no overlap with computer science)
+Computing,computing; computer and information sciences,C_A,11,,approved,Owner decision 9.7: the whole family 11
+Biology,biology,C_A,26,,approved,The biology family

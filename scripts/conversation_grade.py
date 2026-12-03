@@ -3,7 +3,7 @@
     .venv\\Scripts\\python.exe scripts/conversation_grade.py haiku sonnet
 
 Each turn is graded on four things, each only where the set fills in the column:
-  kind      what came back: answer, ask (a clarifying question or a school picker), decline; "a or b" accepts either
+  kind      what came back: answer, clarify (a clarifying question or a school picker), decline; "a|b" accepts either
   request   the full request: operation, measures (with their row codes), schools (named and added), groups
   page      what the page shows: must_show and must_not phrases (any case), and every recorded figure in the table
   shape     schools_shown (each school, or one combined figure) and years_shown (one year, each year, or a sum or
@@ -22,12 +22,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import config
+from path.summary import years_spelled            # a year label is its two years, as in the app
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import evaluation
 OUT = ROOT / "docs" / "reports" / "conversations"
-KINDS = {"answer": {"answer"}, "ask": {"clarify", "picker"}, "decline": {"decline"}, "partial": {"answer", "decline"}}
+KINDS = {"answer": {"answer"}, "clarify": {"clarify", "picker"}, "decline": {"decline"}, "partial": {"answer", "decline"}}
+KINDS["about"] = {"about"}                              # a reply about the last answer (change B, P4)
+KINDS["ask"] = KINDS["clarify"]                         # the earlier spelling, still read
 LABEL = re.compile(r"\b(\d{4})-(\d{2})\b")
+SHOWN = {"each": {"each"}, "combined": {"total", "average"}}   # the set's schools_shown against the request's (P2,
+                                                                # 2026-12-02): a request that says it is graded on it
 
 
 def items(cell, sep=";"):
@@ -49,7 +54,7 @@ def table_text(page):
 def page_text(page):
     out = [table_text(page)]
     for p in parts(page):
-        for k in ("message", "interpreted", "summary"):
+        for k in ("say", "message", "interpreted", "summary"):
             out.append(str(p.get(k) or ""))
         for k in ("options", "offers", "notes", "warnings", "candidates"):
             out += [json.dumps(x, default=str) if not isinstance(x, str) else x for x in p.get(k) or []]
@@ -61,8 +66,9 @@ def has_figure(text, value):
 
 
 def check_kind(expect, page):
-    want = set().union(*(KINDS[k.strip()] for k in expect.split(" or ")))
-    got = {p.get("kind") for p in parts(page)}
+    want = set().union(*(KINDS[k.strip()] for k in expect.replace(" or ", "|").split("|")))   # "answer|clarify"
+    got = {p.get("kind") for p in parts(page)} | {"about" for p in parts(page) if p.get("about")}   # a reply about the
+                                                                    # last answer (change B) is shown as a decline
     return (bool(want & got), "" if want & got else f"got {'/'.join(sorted(map(str, got)))}")
 
 
@@ -92,7 +98,12 @@ def check_request(row, requests, text=""):
     best = None
     for req in requests:                                # a turn answered in parts passes if one part's request does
         why = []
-        if req.get("operation") not in row["operation"].split("|"):
+        shown = SHOWN.get(row["schools_shown"], set())
+        said = req.get("schools_shown")
+        if said and shown and said not in shown:        # change A: the request says how schools are shown
+            why.append(f"schools_shown {said}")
+        by_shown = said in shown and req.get("operation") in ("group", "schools", "rank", "list")
+        if req.get("operation") not in row["operation"].split("|") and not by_shown:
             why.append(f"operation {req.get('operation')}")
         got = (req.get("measures") or []) + [dict(id=c.get("measure"), row=[]) for c in req.get("conditions") or []
                                               if c.get("measure") not in {m.get("id") for m in req.get("measures") or []}]
@@ -152,10 +163,24 @@ def check_shape(row, page, names):
     return not why, "; ".join(why)
 
 
-def check_page(row, page):
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+NEW_NUMBER = "{new number}"                             # must_not: the reply names a number the last answer did not show
+
+
+def new_numbers(page, before):
+    """Numbers in the reply (say and message) that are neither in the previous turn's page nor in this page's table."""
+    said = " ".join(str(p.get("say") or "") + " " + str(p.get("message") or "" if p.get("about") else "")
+                    for p in parts(page))                  # the model's reply only, not the dictionary's text
+    have = {n.replace(",", "") for n in NUMBER.findall(years_spelled(page_text(before or {}) + " " + table_text(page)))}
+    return [n for n in NUMBER.findall(years_spelled(said)) if n.replace(",", "") not in have]   # "2023-24": two years
+
+
+def check_page(row, page, before=None):
     text, table, why = page_text(page).lower(), table_text(page), []
     why += [f"missing '{s}'" for s in items(row["must_show"]) if not any(x.lower() in text for x in s.split("|"))]
-    why += [f"shows '{s}'" for s in items(row["must_not"]) if s.lower() in text]
+    why += [f"shows '{s}'" for s in items(row["must_not"]) if s != NEW_NUMBER and s.lower() in text]
+    if NEW_NUMBER in items(row["must_not"]):
+        why += [f"new number {n}" for n in new_numbers(page, before)]
     for f in items(row["figures"]):
         label, _, value = f.rpartition("=")
         if not any(has_figure(table, v) for v in value.split("|")):
@@ -165,12 +190,12 @@ def check_page(row, page):
     return not why, "; ".join(why)
 
 
-def grade_turn(row, rec, db):
+def grade_turn(row, rec, db, before=None):
     page = rec.get("page") or {}
     out = {}
     out["kind"] = check_kind(row["expect"], page)
     out["request"] = check_request(row, rec.get("requests") or [], page_text(page))
-    out["page"] = check_page(row, page)
+    out["page"] = check_page(row, page, (before or {}).get("page"))
     out["shape"] = check_shape(row, page, school_names(db, row))
     out["pass"] = all(v[0] is not False for v in out.values())
     return out
@@ -179,16 +204,19 @@ def grade_turn(row, rec, db):
 def grade(run, db, expected):
     recs = {(r["conv"], str(r["turn"])): r for r in map(json.loads, (config.LOG_DIR / "conversations" / run / "turns.jsonl")
                                                              .read_text(encoding="utf-8").splitlines())}
-    rows = []
+    rows, in_run = [], {c for c, _ in recs}
     for e in expected:
+        if e["conv"] not in in_run:                     # a conversation this run didn't include (the manual rows before
+            continue                                    # step 3, or a --split run): not graded, not counted
         rec = recs.get((e["conv"], e["turn"]))
-        g = grade_turn(e, rec, db) if rec else {"pass": False, "kind": (False, "not run"), "request": (None, ""),
+        g = grade_turn(e, rec, db, recs.get((e["conv"], str(int(e["turn"]) - 1)))) if rec else {"pass": False, "kind": (False, "not run"), "request": (None, ""),
                                                 "page": (None, ""), "shape": (None, "")}
         rows.append(dict(conv=e["conv"], turn=e["turn"], split=e["split"], question=e["question"], expect=e["expect"],
                          got=(rec or {}).get("page", {}).get("kind"), passed="yes" if g["pass"] else "no",
                          **{k: {True: "ok", False: "FAIL", None: ""}[g[k][0]] for k in ("kind", "request", "page", "shape")},
                          why="; ".join(f"{k}: {g[k][1]}" for k in ("kind", "request", "page", "shape") if g[k][0] is False),
-                         seconds=(rec or {}).get("seconds"), cost_usd=(rec or {}).get("cost_usd")))
+                         seconds=(rec or {}).get("seconds"), cost_usd=(rec or {}).get("cost_usd"),
+                         say="dropped" if (rec or {}).get("say_dropped") else "kept" if (rec or {}).get("say") else ""))
     return rows
 
 
@@ -203,7 +231,7 @@ def score(rows):
 
 def main():
     runs = sys.argv[1:] or ["haiku", "sonnet"]
-    expected = evaluation.conversations()
+    expected = evaluation.conversations(include_new=True)   # rows not in a run are skipped
     db = sqlite3.connect(f"file:{config.LOCAL_DB.as_posix()}?mode=ro", uri=True)
     OUT.mkdir(parents=True, exist_ok=True)
     for run in runs:
@@ -219,10 +247,14 @@ def main():
         for k in ("kind", "request", "page", "shape"):
             n = [r[k] for r in rows if r[k]]
             print(f"  {k:<8} {n.count('ok')}/{len(n)} ok")
+        said = [r["say"] for r in rows if r["say"]]
+        print(f"  reply (say) {said.count('kept')} kept, {said.count('dropped')} dropped by the check")
         secs = sorted(r["seconds"] for r in rows if r["seconds"] is not None)
         cost = sum(r["cost_usd"] or 0 for r in rows)
         print(f"  median turn {secs[len(secs) // 2] if secs else '-'} s; cost ${cost:.2f}")
         print("  failing conversations: " + ", ".join(score(rows)["failing"]))
+    counts = evaluation.refresh(conversation_run=runs[-1])       # questions.csv: last result and derived columns
+    print(f"\nquestions.csv refreshed from {runs[-1]}: is_correct by source", dict(sorted(counts.items())))
 
 
 if __name__ == "__main__":

@@ -95,6 +95,7 @@ Short names users type for a school.
 - `unitid`, `name`: the school, for `direct` and `alias`.
 - `search_phrase`: the phrase searched for, for `picker`.
 - `kind` `system or school`: a name that can mean a system or one of its schools ("unc"). `unitid` and `name` are the school, `search_phrase` the system group's full name. Both go on the shortlist and the app asks which, unless the question names the school in full (its own words beyond the system's name, such as "chapel hill").
+- `kind` `main campus`: a name several campuses share ("Ohio State", "Rutgers", "University of Michigan"). `unitid` and `name` are the main campus. The app reads the name as the main campus, says so in "Interpreted as", and offers the other campuses as buttons (owner decision 2026-12-02).
 - `kind` `ambiguous`: an abbreviation several schools share ("bu", "u of m"). `search_phrase` lists their names, separated by semicolons. A school written as this abbreviation always goes to the school picker, which offers those names; it is never replaced by one of them silently.
 
 ## word_abbreviations.csv

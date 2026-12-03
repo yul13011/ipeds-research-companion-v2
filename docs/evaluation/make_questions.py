@@ -1,7 +1,12 @@
-"""One-time build of docs/evaluation/questions.csv (owner request 2026-12-01): every question the runs use, in the
-order the runs ask them, with its expectation and its latest result, in one file.
+"""docs/evaluation/questions.csv: every question the runs use, in run order, with its expectation and latest result.
 
-    .venv\\Scripts\\python.exe docs/evaluation/make_questions.py
+    .venv\\Scripts\\python.exe docs/evaluation/make_questions.py          # refresh the result columns from the scorecards
+    .venv\\Scripts\\python.exe docs/evaluation/make_questions.py --rebuild-from-old-files   # the one-time build (below)
+
+By default it only refreshes last_run, last_result, status, is_correct, question_type and failure_reason from the latest
+scorecards (scripts/evaluation.py, refresh; the graders call the same step after every grading run). The rebuild
+recreates the file from the old files and would lose later edits (the approved manual rows, the m03 expectation), so
+it is kept only as the record of where each row came from.
 
 Read from the files it replaces, which stay until the check in docs/reports/EVALUATION_CONSOLIDATION.md passed:
 docs/test_questions.csv, docs/stage4/expectations.csv, docs/owner_questions.csv, page/explore.json (the examples not
@@ -52,8 +57,8 @@ NEW = [
   "Issue 4: answers about the previous answer: 'That is the average (or total) across N private nonprofit schools'; not a definition"),
  ("m03_endowment", 3, "did you limit to private non profits?", "answer", "", "", "Private not-for-profit", "private", "",
   "Issue 4: 'Yes: N private nonprofit institutions, fiscal year 20XX'; not a definition of 'private'"),
- ("m04_ct_campuses", 1, "which schools are community colleges in CT? list the names", "answer", "", "", "", "CT State Community College", "",
-  "Issue 5: lists CT State Community College (the one public 2-year school in Connecticut now)"),
+ ("m04_ct_campuses", 1, "which schools are community colleges in CT? list the names", "answer", "", "", "", "Connecticut State Community College", "",
+  "Issue 5: lists Connecticut State Community College (IPEDS's name for CT State; the one public 2-year school in Connecticut now)"),
  ("m04_ct_campuses", 2, "how many campuses does it have?", "decline or answer", "", "", "", "campus", "",
   "Issue 5: IPEDS doesn't count campuses; CT State was formed in 2023 from 12 colleges IPEDS listed separately; offers to list them or "
   "show their figures before the merger; keeps the school from turn 1"),
@@ -66,7 +71,7 @@ NEW = [
 ]
 
 
-def main():
+def rebuild_from_old_files():
     sys.path.insert(0, str(ROOT.parent / "agent-redesign" / "evaluations"))
     import eval_set                                     # read once, here; nothing else reads version 1's folder
     exp = {(r["source"], r["case"], r["turn"]): r for r in read("docs/stage4/expectations.csv")}
@@ -136,6 +141,16 @@ def main():
             w.writerow({k: r.get(k, "") for k in COLS})
     from collections import Counter
     print(len(rows), "rows;", dict(Counter(r["source"] for r in rows)), dict(Counter(r["status"] for r in rows)))
+
+
+def main():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import evaluation
+    if "--rebuild-from-old-files" in sys.argv[1:]:
+        rebuild_from_old_files()
+        print("rebuilt from the old files: re-apply the owner's later edits (approved manual rows, m03) before using it")
+    counts = evaluation.refresh()
+    print("is_correct by source:", dict(sorted(counts.items())))
 
 
 if __name__ == "__main__":

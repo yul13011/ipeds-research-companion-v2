@@ -70,7 +70,7 @@ GOOD = {
         dict(table="ENR", column="LEVEL", code="6", label="Online", role="part", breakdown_set="By mode", set_total="sum of parts"),
         dict(table="ENR", column="LEVEL", code="7", label="In person", role="part", breakdown_set="By mode", set_total="sum of parts")],
     "outside_ipeds": [], "special_codes": [], "measure_history": [], "comparability_breaks": [], "breakdown_exceptions": [],
-    "word_abbreviations": [], "glossary": [], "concepts": [],
+    "word_abbreviations": [], "glossary": [], "concepts": [], "subjects": [],
     "year_meaning": [dict(table=t, years="2024", kind="fall", period="Fall {Y}") for t in ("HD", "IC", "DRVADM", "ENR")],
 }
 
@@ -569,7 +569,8 @@ class RealDictionary(unittest.TestCase):
         for name in bd.TABLES:
             with open(config.DICTIONARY / f"{name}.csv", newline="", encoding="utf-8") as f:
                 rows = list(csv.reader(f))[1:]
-            self.assertEqual(self.db.execute(f"SELECT COUNT(*) FROM dict_{name}").fetchone()[0], len(rows), name)
+            added = " WHERE level IS NOT 'subject'" if name == "category_codes" else ""   # subjects.csv rows (P4)
+            self.assertEqual(self.db.execute(f"SELECT COUNT(*) FROM dict_{name}{added}").fetchone()[0], len(rows), name)
 
     def test_dictionary_fits_the_data(self):
         db = latest_only(sqlite3.connect(f"file:{config.LOCAL_DB.as_posix()}?mode=ro", uri=True))

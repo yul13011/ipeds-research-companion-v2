@@ -753,3 +753,218 @@ Owner decisions. The four-digit series are drafted for review and not loaded yet
 - **"Average" of a dollar amount across schools (owner decision, Issue 4):** the mean per school, that is the total divided by the number of schools reporting, with N schools stated. Not the median, never a total. This is the expectation for manual:m03_endowment:1; the app's own convention still has to reach the dictionary (how group figures are combined, V3_PROPOSAL section 4.5), in step 5.
 - **The 11 manual-testing rows are approved** (status `approved` in `docs/evaluation/questions.csv`) and run with the conversation set from step 3 on.
 - **An old dataset revision folder is removed only after a few days of normal use** of the new one (owner), not right after the first check (`UPDATING.md`).
+
+## 2026-12-01: questions.csv made readable (owner request)
+
+- **Three derived columns**, refreshed by the graders after each run (`scripts/evaluation.py`, `refresh`), never edited by hand:
+  - `is_correct`: 1, 0, or blank if not scored. A clarifying question is correct only where the expectation allows `clarify` (owner rule). This differs from the question-set scorecard's "right or acceptable" line, which counts every clarifying question: 145 of 159 against 152 of 159 on haiku_reading's full set.
+  - `question_type`: the app's operation names, plus "+ trend"; "unclear" where no record says.
+  - `failure_reason`: the reviewer's note, or the grader's findings.
+- **Expected kinds in one style:** `answer|clarify|decline`, with "ask" written as "clarify", on the conversation and manual rows. The 31 question-set rows listing the kinds in another order were left as they were, to keep their grade fingerprints for carry-over.
+- **The conversation grader skips conversations a run didn't include** (the approved manual rows before step 3, or a `--split` run), instead of failing them as "not run".
+
+## 2026-12-01: the 73 finance and coverage questions approved
+
+The owner approved the rows (status `approved` in `docs/evaluation/questions.csv`), with these decisions:
+- **f17 (University of Phoenix):** cost of attendance means the total price living off campus, not with family (DRVCOST.CINSOFF). Any arrangement the page names is accepted.
+- **f20 (Rutgers, then Penn State):**
+  - Turn 1: asks which Rutgers campus, or states New Brunswick (186380).
+  - Turn 4: the tuition share of revenue for each school, one point per year. Total revenue is acceptable if labelled.
+- **f21.3:** the mean of the specific schools from turn 2, not of the whole Midwest group.
+- **g17 (Ohio State new hires):** the latest release's hiring period, named on the page.
+- **g22 (Valencia):** the 12-month headcount for 2023-24 beside fall 2023 enrollment.
+- **g06:** Arizona State means Arizona State University Campus Immersion (104151).
+- **g06 and g26.2 (non-Pell):** accepted either way:
+  - the Pell rate beside the "neither" and "subsidized loan, no Pell" rates;
+  - or one non-Pell rate pooled from cohort counts, if the page says how it was combined.
+- **Step 5 gap list:** added to `docs/V3_PROPOSAL.md` section 4.
+- **Baseline for the new rows (owner):** at the start of step 3, before anything is built, the approved new rows (finance, coverage and the 11 manual rows) are run once on the current app. The result is reported apart from the 31-conversation baseline:
+  - the new rows: `scripts/conversation_run.py --name haiku_new --source finance coverage manual`;
+  - a run of the 31 alone: `--source conversation`.
+- **Grading a run that holds only some sources** keeps the earlier results of the rows it didn't include (`scripts/evaluation.py`, `refresh`).
+
+## 2026-12-02: Part A step 3 proposal approved (owner), with changes
+
+- **schools_shown = each, total or average** (owner design change). "average" is the mean per school (the total divided by the number of schools reporting), with N stated. Rates stay pooled from summed counts, as now. This replaces the proposal's "combined" and brings the mean-per-school convention (m03.1, f13, f21.3) into part P1 instead of step 5.
+- **Convention 3, reworded:** a small named group in a trend shows each school; a total or average only when the user says total, overall, combined or average.
+- **9.1 to 9.6 and 9.8: as recommended.**
+  - The last 5 turns are shown in full and older turns one line each.
+  - `edit` and `about_decline` are removed.
+  - `years_shown` = one, each, sum, average or change. "Change" shows the percent change as well as the difference (9.3).
+  - The convention 3 threshold is a `terms.csv` setting of 12 schools.
+  - Change B's text appears under the heading, unlabelled, and is dropped if the check fails.
+  - Change C runs automatically, with at most 3 extra queries, as offers only.
+  - A Stop during a model call lets the call finish and discards the result.
+- **9.7 subjects list:**
+  - **Computer science** = 11.01 + 11.07, and "Interpreted as" names both codes. "computer science; CS" moves off 11.07.
+  - **Economics** = 45.06 only. Add **"business economics"** = 52.06.
+  - **Nursing** = 51.38 only. Add **"practical nursing; LPN"** = 51.39.
+  - **Information technology** = family 11 minus 11.01 and 11.07 (no overlap with CS). Add **"computing; computer and information sciences"** = family 11.
+  - **Finance (the major):** words "finance major; finance degrees" only.
+  - No STEM row in Part A. The other draft rows are approved. Built in part P4.
+- **9.9: the grader accepts the same item on another form (F1, F2, F3) as one measure,** dictionary-driven. Built before the measuring runs (P6).
+- **9.10:** `clarify` is allowed for g06 and g26.2, not for f04 and f22.3.
+- **9.11, in P2, as a general rule:** a multi-campus name resolves to the main campus, stated in "Interpreted as", with the other campuses offered. The main-campus mapping lives in the dictionary, listed for the owner's review.
+- **9.12, in P1, each with a test:**
+  - the f24 years-held bug;
+  - f29 and f30, where a university system was chosen over the school;
+  - m04.1, CT State missing from the Connecticut list.
+
+## 2026-12-02: P1 approved (owner); decisions for P2
+
+- **Chart limit: 20 schools.** Above 20, "each school" over several years shows the school-by-year table without a chart, with the total offered. The 12-school default (convention 3) stays.
+- **Group membership over several years:** the latest year's members, stated on the page. Mergers stay a step 5 item.
+- **Percent ratios with no counts behind them:** "average" gives the unweighted mean of the schools' percentages, labelled "unweighted average of N schools' percentages", with the school-by-school ranking offered. A pooled ratio waits for the step 5 formula field.
+- **Dataset revisions:** all dictionary changes from P1 to P5 go into one new dataset revision at the end of Part A, before P6's runs.
+- **P2 grading (2026-12-02):** the conversation grader compares `schools_shown` when the request gives it. A request with `group` + each school passes where the set expected the `schools` operation, as the conversation README said it would once change A added the field.
+
+## 2026-12-02: question-set guard after P2; degrees and graduates as dictionary rows
+
+- **Degrees and graduates** (owner decision, brought forward from step 5, in the end-of-Part-A batch): "degrees", "bachelor's degrees", "awarded" mean the awards count; "graduates", "students who earned", "completers" mean the student count. These are rows in `measures.csv` `synonyms`: DRVC.ASCDEG, BASDEG, MASDEG and the doctor's degrees for awards; DRVC.SASCDEG, SBASDEG, SMASDEG, SDOCDEG and C_C.CSTOTLT for students.
+- **Regressions fixed** (P2 guard, graded by hand):
+  - **Measure choice, through dictionary rows:**
+    - ADM.ADMCON7 gains "test score requirements; test optional; test blind";
+    - IC.DSTNUGC gains "offers distance education to undergraduates";
+    - COST1.RMBRDAMT gets a plain name saying it is a combined charge only some schools use (room and board is the on-campus price);
+    - the enrollment term gains "population; student population".
+  - **A trend bug:** two category rows of one measure (full-time and part-time staff from one table) shared a series key, so one column was lost.
+  - **Change A instruction lines,** for what the merge code used to do:
+    - the school being compared stays when comparison schools are named;
+    - "its peers" means school_vs_group;
+    - "how has it changed since 2015" means each year;
+    - a year given as an entering cohort does not carry to a figure of another kind.
+
+## 2026-12-02: P2 guard approved (owner); decisions for P3
+
+- **Ivy League plus MIT and Stanford trend** (`owner:o52_ivy_mit_stanford_trend`): the expectation follows convention 3, each school.
+- **A school against a group on a percent with no counts behind it** (Oberlin, Howard): the group side shows the unweighted average of the schools' percentages, labelled. Built in P3.
+- **P3 also covers:**
+  - the conversation memory keeps the schools each answer listed (up to 25, with their tags);
+  - "tell me about Stanford" asks rather than declines;
+  - Georgia State joins the main-campus list if it has more than one IPEDS record;
+  - the instructions stay within the 2,500-word limit by tightening existing wording.
+- **P3 built (2026-12-02):** change B (`say`, `answer_about`, checked by `summary.check_say`); listed schools kept in memory (up to 25); "tell me about Stanford" asks which figure; a school against a group on a ratio uses the unweighted average; Georgia State added to the main-campus list (two IPEDS records), with the campuses offered being the schools that share the main campus's name. Instructions: 1,681 words, after a first, too-aggressive rewrite (1,202 words) lowered the 31-conversation score and was undone.
+
+## 2026-12-02: P3 approved (owner); decisions before P4
+
+- **Temperature:** the owner asked for temperature 0 on the reading call. Neither call sets one, so both run at the API default (1.0). Claude Haiku 5.5 and Sonnet 5.5 reject any temperature setting ("`temperature` is deprecated for this model"; trial call 2026-12-02, with and without the effort setting), so it cannot be set. No change made; run-to-run variation stays as measured. Open for the owner: lower effort, or accept the variation.
+- **Dictionary rows since P1** were checked active in the local database (the fast build reported nothing changed). Not published; still in the end-of-Part-A batch.
+- **Dropped scope, no merging:** when a follow-up's request drops schools of the last request, or all of its groups, and the two share a school, group or figure, the model's reading stands and the app offers to put them back ("Keep Front Range Community College in the comparison"; `terms.csv` message `keep in comparison`). A group replaced by another group is not offered (groups narrow each other). The offer is made whatever the user's words say: reading the words to decide whether the user meant to drop them would be a wording rule, and the offer costs nothing when unwanted.
+- **A UNITID the user types** means that school: a school name that is a UNITID in the directory resolves to it (`resolve.typed_unitid`); the instructions tell the model to pass such a number as the school name.
+- **Outside-IPEDS rows brought forward** (`outside_ipeds.csv`): student loan default rates (the existing row, with more wording and a note that the federal-loan share is not defaults), credit ratings, indirect cost rates, deferred maintenance, first-generation students, LGBTQ students. Wording and pointers drafted by Claude, for the owner to check.
+- **Judging a build** (owner decision): from now on, on two runs (their average) plus the held-back third.
+
+## 2026-12-02: before-P4 report reviewed (owner); decisions for P4
+
+- **Temperature:** accept the run-to-run variation. Builds are judged on two runs (their average) plus the held-back third. Effort settings are not tested.
+- **The keep-scope offer and typed UNITIDs:** approved as built.
+- **Outside-IPEDS rows:** approved, with edits:
+  - credit ratings name long-term debt and net position or total net assets as what can be shown;
+  - indirect cost rates also name federal grants and contracts revenue;
+  - LGBTQ points to the school's own campus climate surveys and mentions IPEDS's counts of another gender and unknown gender. These were checked in the data: EFA, EFFY, C_B, ADM and GR_GENDER have them from 2022-23.
+- **P4 scope:**
+  - diagnose why "bachelor's degrees" was read as all degree levels;
+  - change C and the subjects list, as approved in 9.7;
+  - the change B test set (`docs/evaluation/about_questions_draft.csv`) joins questions.csv as source "about";
+  - runs: the "about" set on the baseline (2c6aa02) and on the current build, then two runs each of the other sets plus the held-back third.
+- **Diagnosis: "bachelor's degrees" read as all six levels.** The row was on the shortlist and chosen (M1, DRVC.BASDEG), but the model also gave the T tag of the term "degrees" (reading "Degrees by level", the default). A T tag brings in every measure of its reading: that is how "cost" gives the whole cost profile (owner decision 2026-11-25), so the code is right and the tag was wrong. Fix: one instruction line, "A question naming one measure of a reading ('bachelor's degrees') gives that measure only, with no T tag". Five trial readings of C28.1 then gave no T tag (four chose BASDEG and one SBASDEG). Test: `test_keep_scope.test_a_stated_measure_with_its_terms_reading_stays_alone`.
+- **Subjects (P4, as approved in 9.7):** `dictionary/subjects.csv` holds 24 approved subjects, each a set of CIP codes added together (computer science = 11.01 + 11.07). The build loads each one as a field-of-study row (level `subject`) and refuses codes that overlap or don't exist. A subject's words were taken off the series it replaces (11.07 "computer science; CS", 51.38 "nursing", 26 "biology", 45.06 "econ").
+- **Change C (P4):** a "schools" question on a field of study where every school's figure is empty now looks around with at most three queries. It checks the same family's other series and family total, the other award levels, and the latest earlier year. It says what it found (wording in `terms.csv`, messages `look around …`) and offers at most three, best first. Nothing is swapped in.
+- **Shortlist, found while building P4 (general step, no new convention):**
+  - Category rows are judged within their own column. Before, a row had to score a quarter of the best row in the table. The subject row "Computer science" scores high enough that "Bachelor's degree" (AWLEVEL 5) fell below that bar, and the question was read as all degree levels. Now each column's best row is always kept. Test: `test_look_around.test_a_strong_subject_keeps_the_award_level_on_the_shortlist`.
+  - A field of study shows its CIP codes on the shortlist, using the existing `field of study` message: "Computer science (CIP 11.01 + 11.07)" and "Computer Science (CIP 11.07)". A subject is listed before the series it adds up. Before this, the model saw two rows both named "Computer science" and chose the series 11.07 in 3 of 3 trial readings; afterwards it chose the subject in 3 of 3. Test: `test_look_around.test_a_subject_is_listed_before_its_series_with_its_codes`.
+- **Instructions trimmed** to stay under 2,500 words: the year rule and the "several" rule were reworded, with no change in meaning.
+- **A reading alone counts as a figure (found in the first P4 runs, general step):** after the new instruction line, the model sometimes sent a measure reading's T tag with no measure: the endowment reading for "Harvard's endowment over the last 5 years", the net price reading for "Average net price at Georgia Tech". That happened in 7 to 14 turns per run, and never before P4. The reading brings its measures in (`fill_reading`), but P3's "no figure: ask which" check ran first and asked "Which figure would you like to see over time?". Now a reading that names measures counts as a figure (`resolve.has_figure`). Test: `test_keep_scope.test_a_reading_with_no_measure_is_a_figure`. Every P4 run was repeated after this fix.
+- **The reply's number check reads a year label as its two years:** "2023-24" counts as 2023 and 2024, in the reply and in the answer alike (`summary.years_spelled`). Before, a reply naming "the 2023-24 award year" was dropped when the answer showed "July 1, 2023 - June 30, 2024". Test: `test_path.Summary.test_the_number_check`.
+- **Grading the "about" set (scripts only, not the app):**
+  - A reply about the last answer (change B) is shown as a decline marked `about`. The grader now also counts it as kind "about".
+  - The about-type follow-ups expect "about|answer": a reply, or a request that shows what was asked.
+  - `{new number}` reads only the model's reply, not dictionary text on a define page.
+  - The first turns now name an operation, so their measures, schools and groups are checked.
+  - The grader marks graded rows "tested" (as in P3), so a later run with no `--source` includes them. P4's runs therefore name their sources.
+- **C31's expected figures follow the subject:** national computer science bachelor's degrees are now 11.01 + 11.07: 88,834 in 2024-25, 38,422 in 2015-16, and 661,631 over ten years, each checked by SQL (`scripts/conversation_figures.py`). The row's note had expected this change. For a like-for-like comparison, the baseline, P2 and P3 runs were regraded on the same expectations.
+
+## 2026-12-02: P4 approved (owner); decisions for P5
+
+- **Prompt size:** the 2,500-word limit stays. Before P6, audit the instructions for rules that code or the dictionary can enforce after the model replies (for example, no default T reading alongside a specific row), move those out, and report the word count and any score effect (two runs).
+- **bw42** ("student loan default rate at usc", answered with the federal-loan share and a note that IPEDS doesn't collect default rates): **acceptable, not right**. The better reply leads with "IPEDS doesn't collect default rates" and offers the federal-loan share.
+- **b13.2:** "simple average" and "mean of the schools' percentages" are accepted wordings for an unweighted average.
+- **The baseline worktree** and its database copy are removed (done 2026-12-02).
+- **P5 scope:** the Stop button and the "How I got this answer" panel (as approved), plus:
+  - (a) a tester link: `?tester=<code>` matching the Render setting `IPEDS_V2_TESTER_CODE` makes the session "owner" for the whole session; otherwise "user"; local sessions count as owner. The code is never logged or shown.
+  - (b) question log: a short question id and a who value in each row, using the existing "who" column at the far right of the questions tab (no second column; filled rows unchanged); interpreted_as, n_rows, had_value and app_version appended at the far right.
+  - (c) feedback: thumbs up/down under each answer (`st.feedback`) with an optional comment, and a "Send feedback about the app" box at the bottom of the page. Rows go to a new "feedback" tab: time, question id, who, question, interpreted_as, rating, comment, app_version. No name or email asked. Feedback rows are limited per session. Tests never write to the real sheet.
+
+## 2026-12-02: P5 built (choices made while building, for the owner's review)
+
+- **The question id** is 8 characters (hex), made by the page when a question or button starts, and written in every log line for that turn (`question_id`). Feedback rows carry the same id.
+- **A stopped turn** shows one line in the transcript ("Stopped. Nothing from that question was kept…", `terms.csv` message `stopped`) and leaves the conversation memory as it was. Its log line has outcome `stopped`, with `outcome_before_stop` (for example `ready` when the model call finished, or `too_slow` when Stop also cut the data query that followed). A turn that ends with an error message (usage limit, model timeout) keeps the memory changes, as before P5.
+- **"How I got this answer"** lines are `terms.csv` messages `trace …` (18 rows, end-of-Part-A batch). They show labels only, never table or variable names: what the search found (counts and the three closest figures), any search the model made, the reading (operation, figure, schools or group, year, schools shown, years shown), the data read (the table's title and period), whether every year asked for is in the data, the rows found, look-around, the time limit, whether the model's short note passed the number check, and the time. A decline adds "Not answered from the data: the message above says why." The page adds the steps' timings under the list.
+- **Feedback limit: 20 rows per session** (`IPEDS_V2_FEEDBACK_PER_SESSION`, PROVISIONAL: the owner asked for a limit without a number). Thumbs and comments count the same. After the limit the page says thanks and sends nothing more.
+- **Feedback rows:** a thumbs click sends one row (rating `up` or `down`, empty comment); a comment sends a second row with the same rating. Thumbs show under every turn that has a question id (answers and declines), not under a stopped turn. "Send feedback about the app" sends a row with an empty question id, question and rating.
+- **The sheet's columns are matched by name** (both tabs). Columns a tab lacks are added at the far right, writing only the new header cells; filled cells never change. A tab whose first cell isn't `time` (or, for the questions tab, whose second isn't `conversation`) is refused, and nothing is written. The feedback tab is made on its first row if it doesn't exist.
+- **The tester code** is compared in constant time, removed from the address bar on the session's first run, and never logged or shown. With no code set on the host, every session is "user".
+
+## 2026-12-02: step 5 diagnosis approved (owner); decisions for the step 5 builds (after the end-of-Part-A deploy)
+
+- **Order:** (2) shortlist tidying first, then (1) the codes of coded measures in the prompt and the label in "Interpreted as" (once the prompt audit has made room), then (3) named category sets, then (4) everyday words.
+- **(2) Shortlist tidying:**
+  - fold earlier-year copies into one entry (the release's own column);
+  - keep the 134 set-up `FLAGS` admin variables off the shortlist;
+  - **index the code labels (`value_labels`) in the shortlist at low weight**, so a measure is found when the user's words appear only in a code label ("test blind", "Jesuit", "quarter system"). Test it with those three and a few others, and confirm the question set doesn't drop.
+- **(1) "Interpreted as"** names the exact IPEDS category and the year, for example "Test optional (IPEDS: not required for admission, but considered if submitted), fall 2024".
+- **(3) Dictionary rows** for the category sets are presented one family at a time, as tables, for review before building.
+- **Weighted net price:** allowed only if the weights count the same population as the net price: first-time full-time Title IV aided students, in the same band and the same year. Otherwise there is no combined figure. The label is "weighted by the number of aided first-time full-time students in each band".
+- **(4) Everyday words:** only finance by function, Outcome Measures and scholarships for now. I draft them; the owner reviews them.
+- **"Aged 25 and older"** = 25-39 plus 40 and over, labelled as that sum.
+- **For the record (owner question):** in fall 2024 (the 2024-25 release), 7 of the 8 Ivies reported ADM.ADMCON7 = 5, "Not required for admission, but considered if submitted (Test Optional)". **Harvard reported 1, "Required to be considered for admission".**
+- **Sequence:** finish Part A first (prompt audit, P6, full rebuild, publish, deploy steps), stop for review, then the step 5 builds.
+
+## 2026-12-03: the prompt audit (owner decision 1 of the P4 review), before P6
+
+Rules that code already enforces after the model replies, or now does, were moved out of the instructions. **1,560 → 1,396 words.** The prompt for the test question ("What was Yale's admission rate?") is **2,327**, against 2,500 (it was 2,496).
+
+**Removed, already enforced by code:**
+- "Never write SQL and never state a number from the data." The reply format has no place for either, and the check on `say` drops any number not in the last answer.
+- "Only numbers from the last answer" (`say`): the check on `say` drops the note otherwise.
+- "Use 'not in IPEDS' only with an O tag; never decide on your own that IPEDS lacks something." `model_decline` turns any other "not in IPEDS" into "not found". The kept line is "If nothing listed fits, use measure."
+- "If only one part is outside IPEDS… return a request for the part that can be answered." `model_decline` answers the measures of a decline that names an outside topic.
+- "reason and closest are for the app's log only: one short sentence each." These are log-only fields.
+- "Only while SEARCHES LEFT is above 0… otherwise search_words is empty." The search loop stops at the limit and declines.
+- "or chosen empty if none is open" (choose): `resolve` asks "what do you mean" when no offer is open.
+- "A school must be in every group named." Group intersection is done in code.
+- "comparison is one of …" (conditions): the reply format's list of allowed values.
+- "Write 0 for any of start, end and last the span does not use." `year_from_wire` clears what the span doesn't use.
+- "never for a question asking for figures" (C and D tags): `from_wire` keeps C and D tags for define only.
+
+**Moved to new code:**
+- **A typed UNITID wins over any tag** (`resolve_request`); before, only when the tag was empty.
+- **A broad topic lists at most 15 measures** (`resolve.TOPIC_MEASURES`, define and data_exists).
+
+**Kept, because code can't enforce it:**
+- **The owner's example, "a question naming one measure of a reading gives that measure only, with no T tag".** After the reply, "bachelor's degrees" (BASDEG plus the "Degrees by level" tag; the measure alone is wanted) and "cost" (one cost measure plus the "cost profile" tag; the whole profile is wanted, an owner decision) look the same. Only the user's words tell them apart, and code doesn't read the user's words. The first attempt to move it broke four tests (the cost profile, "go back", a decline's offer), so it stays in the instructions.
+- "Never decline… for the years asked; the app checks which years it holds": the model must not write a note about years.
+- The `say_from` rule: code can check say_from but can't fill it.
+
+The score effect is in the P6 runs (both runs use the audited instructions; P5 changed nothing on the question path).
+
+## 2026-12-03: after the P6 runs, four audit removals put back (owner review of PART_A_P6.md)
+
+- The P6 runs showed more declines after the prompt audit (51 against 38-43 in the question set). The owner put back
+  the four sentences that the runs showed code cannot enforce:
+  - "or chosen empty if none is open";
+  - the typed UNITID line;
+  - "never decide on your own that IPEDS lacks something";
+  - "If only one part of the question is outside IPEDS… return a request for the part that can be answered".
+  The other removals stay. The code checks added by the audit (a typed UNITID wins over a tag, a broad topic gets at
+  most 15 measures, a decline with an answerable part answers it) stay as a backstop.
+- "How has it changed since <year>" means every year from that year on (the P2 guard decision), never only the first
+  and last year. The instructions now say so in the span list as well as under years_shown. A turn showing only the
+  two end years is graded wrong (o52_coa_trend_mit in haiku_p6a and log 11 in haiku_p6b were regraded wrong).
+- "Offer distance education to undergraduates" read as "undergraduates enrolled exclusively in distance education"
+  stays graded wrong.
+- Then one parallel run of the question set and the 31 conversations (haiku_p6r), compared with P4. If back at
+  P4's level: the history check, then wait for the owner's go to push.
+- Owner go, 2026-12-03: commit and push Part A. The three remaining new declines go into step 5: "confirm 151786"
+  (the typed UNITID finds the school but the request has no figure), "both" (read as a question about the last answer
+  instead of taking the options), and "WSU Tech…" (the search fails). `docs/outreach/` stays local (in .gitignore).

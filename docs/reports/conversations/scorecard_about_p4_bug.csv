@@ -1,0 +1,41 @@
+conv,turn,split,question,expect,got,passed,kind,request,page,shape,why,seconds,cost_usd,say
+b01,1,dev,What's the average endowment of private nonprofit universities?,answer,clarify,no,FAIL,FAIL,FAIL,ok,kind: got clarify; request: no request; page: missing 'schools',21.49,0.002578,
+b01,2,dev,Is that the mean or the median?,about|answer,decline,yes,ok,,ok,,,2.34,0.000757,kept
+b02,1,dev,Total enrollment at the Ivy League schools in fall 2024,answer,answer,yes,ok,ok,,,,19.8,0.00248,
+b02,2,dev,Is that all eight added together?,about|answer,decline,yes,ok,,ok,,,4.04,0.000795,kept
+b03,1,dev,Average net price at Big Ten public universities,answer,answer,yes,ok,ok,,ok,,22.5,0.002487,
+b03,2,dev,How many schools are included?,about|answer,decline,yes,ok,,ok,,,4.85,0.000717,kept
+b03,3,dev,Which ones?,about|answer,decline,no,ok,,FAIL,,page: missing 'University of Michigan|Ohio State',4.34,0.000633,kept
+b04,1,dev,Ohio State enrollment,answer,answer,yes,ok,ok,ok,,,19.76,0.002152,
+b04,2,dev,Which year is that?,about|answer,decline,yes,ok,,ok,,,2.73,0.000721,kept
+b04,3,dev,Does that include part-time students?,about|answer,decline,yes,ok,,ok,,,6.08,0.001064,kept
+b05,1,dev,What's Yale's graduation rate?,answer,answer,yes,ok,ok,,,,9.55,0.000883,
+b05,2,dev,Is that the 4-year or 6-year rate?,about|answer,decline,yes,ok,,ok,,,2.65,0.000736,dropped
+b05,3,dev,Does that include transfer students?,about|answer,decline,yes,ok,,ok,,,4.34,0.001033,kept
+b06,1,dev,How much does it cost to attend Northwestern?,answer|clarify,clarify,yes,ok,,ok,,,9.57,0.001402,
+b06,2,dev,Is that before or after financial aid?,about|answer,clarify,no,FAIL,,FAIL,,kind: got clarify; page: missing 'before|published',9.76,0.001475,
+b07,1,dev,"Graduation rates for the Ivy League and MIT, Stanford and Caltech",answer,clarify,no,FAIL,FAIL,,FAIL,"kind: got clarify; request: no request; shape: schools: 0 named in the table, expected each school",9.58,0.001541,
+b07,2,dev,Why is one of them missing?,about|answer|decline,decline,yes,ok,,ok,,,4.73,0.001209,kept
+b08,1,dev,How many bachelor's degrees did Spelman award in 2023-24?,answer,answer,yes,ok,ok,ok,,,9.33,0.00147,
+b08,2,dev,Where does that number come from?,about|answer,decline,no,ok,,FAIL,,page: missing 'Completions|IPEDS',4.54,0.000731,dropped
+b09,1,dev,Admission rate at Bowdoin,answer,answer,yes,ok,ok,ok,,,4.49,0.000624,
+b09,2,dev,How is that calculated?,about|answer,decline,yes,ok,,ok,,,3.64,0.000586,dropped
+b10,1,dev,What's the average starting salary of MIT graduates?,decline,decline,yes,ok,,ok,,,7.43,0.001329,kept
+b10,2,dev,Why can't you show that?,about|answer|decline,decline,yes,ok,,ok,,,2.3,0.000375,dropped
+b10,3,dev,What can you show instead?,answer|clarify|decline,clarify,no,ok,,FAIL,,page: missing 'net price|graduation|cost',3.25,0.000431,
+b11,1,dev,How many students are majoring in history at Brown?,answer|decline,picker,no,FAIL,,ok,,kind: got picker,13.92,0.002784,kept
+b11,2,dev,"ok, do that",answer,clarify,no,FAIL,,FAIL,,kind: got clarify; page: missing 'History',3.11,0.000411,
+b12,1,dev,Compare Michigan and Wisconsin graduation rates,answer|clarify,clarify,yes,ok,,,,,13.87,0.001826,
+b12,2,dev,Did you use the main campuses?,about|answer,decline,no,ok,,FAIL,,page: missing 'Ann Arbor|Madison|main campus',4.94,0.000782,kept
+b13,1,dev,What share of revenue comes from tuition at public flagships on average?,answer,answer,yes,ok,ok,ok,,,8.61,0.001431,
+b13,2,dev,Is that weighted by school size?,about|answer,decline,no,ok,,FAIL,,page: missing 'unweighted|equally',2.39,0.000594,kept
+b14,1,dev,How many computer science degrees did Yale award in 2023-24?,answer,answer,yes,ok,ok,ok,,,8.14,0.001381,
+b14,2,dev,That seems low. Are you sure?,about|answer,decline,yes,ok,,ok,,,6.77,0.000641,dropped
+b15,1,dev,Endowment per student for liberal arts colleges in New England,answer,clarify,no,FAIL,FAIL,,,kind: got clarify; request: no request,7.03,0.001352,
+b15,2,dev,Why is Amherst so high?,about|answer|decline,picker,no,FAIL,,ok,,kind: got picker,7.36,0.001122,kept
+b16,1,dev,Is that the median?,about|clarify|decline,decline,yes,ok,,ok,,,4.48,0.000595,dropped
+b17,1,dev,Average net price at Georgia Tech,answer,clarify,no,FAIL,FAIL,,,kind: got clarify; request: no request,5.73,0.000983,
+b17,2,dev,What does net price mean here?,about|answer,answer,yes,ok,,ok,,,5.25,0.000805,
+b18,1,dev,Harvard's endowment over the last 5 years,answer,clarify,no,FAIL,FAIL,,ok,kind: got clarify; request: no request,5.76,0.001069,
+b18,2,dev,Is that adjusted for inflation?,about|answer,decline,no,ok,,FAIL,,page: missing 'nominal|not adjusted|as reported',5.73,0.001047,kept
+b18,3,dev,Add Yale and Princeton,answer,clarify,no,FAIL,FAIL,,FAIL,"kind: got clarify; request: no request; shape: schools: 0 named in the table, expected each school",7.81,0.001535,

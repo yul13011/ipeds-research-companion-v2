@@ -1,84 +1,84 @@
-conv,turn,split,question,expect,got,passed,kind,request,page,shape,why,seconds,cost_usd
-C01,1,dev,How many bachelor's degrees did Yale award in 2014-15?,answer,answer,yes,ok,ok,ok,ok,,16.39,0.001271
-C01,2,dev,Compare Ivy League six-year bachelor graduation rates for the 2015 outcome year.,answer,answer,yes,ok,ok,ok,ok,,11.88,0.001299
-C01,3,dev,Show Yale's six-year bachelor graduation rate for entering cohorts 2009 through 2018.,answer,answer,yes,ok,ok,ok,ok,,9.64,0.001129
-C01,4,dev,How does this trend compare to a the average among Phd-enrolling universities nationally?,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,kind: got clarify; request: no request; page: missing 'research doctorates'; shape: years: 10 of 10 years missing (2015-16...),7.14,0.001396
-C01,5,dev,can you create a trend line for Yale's peers?,ask,clarify,no,ok,,FAIL,,page: missing 'comparison group',9.36,0.001406
-C01,6,dev,Please create a trend for Ivies plus MIT and Stanford,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: schools [130794, 166683, 243744]; page: missing 'Massachusetts Institute of Technology'; missing 'Stanford University'; missing 'Ivy League'; figure Stanford 2024-25 92% not in table; shape: schools: 1 named in the table, expected each school",12.04,0.001467
-C01,7,dev,MIT is massachusetts institute of technology,answer,answer,no,ok,FAIL,FAIL,ok,"request: schools [130794, 166683, 243744]; page: missing 'Stanford University'",11.74,0.001426
-C02,1,dev,graduation rate for each year from 2015-16 to 2024-25 for Ivy league universities,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; page: missing 'Brown University'; missing 'Yale University'; figure Brown 2015-16 96% not in table; figure Brown 2024-25 96% not in table; shape: schools: 0 named in the table, expected each school",29.37,0.001532
-C02,2,dev,do not combine schools,answer,answer,no,ok,ok,ok,FAIL,shape: years: 8 of 10 years missing (2016-17...),12.21,0.001306
-C02,3,dev,I need each year,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,"kind: got clarify; request: no request; page: missing 'Brown University'; missing 'Yale University'; figure Brown 2015-16 96% not in table; figure Brown 2024-25 96% not in table; shape: schools: 0 named in the table, expected each school; years: 10 of 10 years missing (2015-16...)",7.04,0.001081
-C03,1,test,how many dual enrollment students attended public 2-year colleges in new york in 2023-2024,answer,answer,yes,ok,ok,ok,ok,,15.95,0.001256
-C03,2,test,at which 2 year colleges in new york are dual enrolled students at least 30% of the undergraduate headcount,decline or answer,decline,yes,ok,,,,,8.4,0.001492
-C04,1,dev,"how has cost of attendance changed at university of chicago compared to harvard, princeton, yale, and stanford?",answer,answer,yes,ok,ok,ok,ok,,23.17,0.001822
-C04,2,dev,Compare Ivy League admission rates in fall 2024.,answer,answer,yes,ok,ok,ok,ok,,10.57,0.00112
-C04,3,dev,how has this changed since 10 years ago?,answer,answer,no,ok,ok,ok,FAIL,shape: years: 8 of 10 years missing (2016-17...),10.25,0.001355
-C05,1,dev,What is the 10-year trend in completion rates for Rochester Institute of Technology,answer,answer,yes,ok,ok,ok,ok,,11.39,0.001407
-C05,2,dev,compare RIT's completion rate to its peer institutions,ask,answer,no,FAIL,,ok,,kind: got answer,11.83,0.001409
-C05,3,dev,compare RIT's completion rate to its peer institutions,ask,answer,no,FAIL,,ok,,kind: got answer,10.17,0.001295
-C05,4,dev,"Worcester Polytechnic Institute, Case Western Reserve University, Stevens Institute of Technology, Drexel University and Northeastern University",answer,answer,no,ok,FAIL,ok,FAIL,request: operation school_vs_group; shape: years: 10 of 10 years missing (2015-16...),13.47,0.001677
-C05,5,dev,use the instiutions in the example set,answer,answer,no,ok,ok,ok,FAIL,shape: years: 10 of 10 years missing (2015-16...),12.54,0.00149
-C05,6,dev,compare these same institutions on their ten year trends for expenditures per student FTE,ask or answer,answer,yes,ok,ok,,ok,,11.59,0.001667
-C06,1,test,how many dual enrollment students are there?,answer,answer,yes,ok,ok,ok,ok,,10.37,0.00116
-C06,2,test,most recent year for all colleges,answer,answer,yes,ok,ok,ok,ok,,10.11,0.001371
-C06,3,test,both,ask,clarify,yes,ok,,ok,,,2.91,0.000364
-C06,4,test,dual enrollment students for all colleges,answer,answer,yes,ok,ok,ok,ok,,9.11,0.001281
-C06,5,test,"how many colleges have more than 10,000 dual enrolled students?",answer,answer,yes,ok,ok,ok,ok,,9.78,0.001329
-C06,6,test,"can you list them in rank order from largest to smallest, showing the college name and number of dual enrollment students?",answer,answer,yes,ok,ok,ok,ok,,10.7,0.001734
-C07,1,dev,How does FRCC compare against other Colorado community colleges in enrollment and outcomes trends over time?,ask,answer,no,FAIL,,ok,,kind: got answer,19.82,0.002093
-C07,2,dev,All public 2-year colleges. Graduation rate.,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; measures DRVGR.GRRTTOT; schools []; page: missing 'Front Range Community College'; figure FRCC enrollment fall 2024 21,970 not in table; shape: schools: 0 named in the table, expected each school",14.31,0.001514
-C08,1,dev,what are the 10 institutions with the best return on investment?,decline,decline,yes,ok,,ok,,,7.37,0.001045
-C08,2,dev,rank using equal weighting for net price and graduation rate,decline,decline,yes,ok,,,,,7.68,0.001432
-C09,1,test,Any variable that shows economic Mobility,answer or decline,decline,yes,ok,,ok,,,6.11,0.000909
-C09,2,test,Do you have something like income after graduation,decline,decline,yes,ok,,ok,,,5.83,0.000687
-C09,3,test,What is college scorecard,answer or decline,answer,yes,ok,ok,ok,,,4.8,0.000601
-C09,4,test,What is the universe with the lowest net cost?,ask or answer,clarify,no,ok,FAIL,ok,ok,request: no request,9.81,0.001405
-C09,5,test,Where does income data come from in ipeds,answer or decline,decline,no,ok,,FAIL,,page: missing 'income',7.44,0.001146
-C10,1,dev,hawaii,ask,clarify,yes,ok,,ok,,,7.81,0.001083
-C10,2,dev,i'd like a profile of students entering and graduating out of UH campuses,ask or answer,picker,yes,ok,,ok,,,9.68,0.00162
-C10,3,dev,"connect enrollment and graduation in STEM or med-related majors, by demographics (eg. ethnicity, HS of graduation, SAT)",answer or decline,clarify,no,FAIL,,,,kind: got clarify,7.98,0.001436
-C10,4,dev,1 ALL 2 trend 3 yes 4 broad,ask,clarify,yes,ok,,,,,5.46,0.001101
-C11,1,dev,what was the fall enrollment for wsu tehc,answer or ask,answer,yes,ok,ok,ok,ok,,9.95,0.001319
-C11,2,dev,wichita state university tech is what I am looking for,answer,answer,yes,ok,ok,ok,ok,,9.37,0.001113
-C12,1,test,how did the student body (characteristics) of Syracuse University change from 2015 to 2023,ask or answer,clarify,yes,ok,,,,,8.98,0.001726
-C13,1,dev,Michigan enrollment,ask,clarify,yes,ok,,ok,,,6.5,0.000993
-C13,2,dev,Another topic for Michigan,ask,clarify,yes,ok,,,,,4.4,0.00067
-C14,1,dev,"Do Smith, Mount Holyoke, and Wellesley offer bachelor's and master's degrees?",answer,picker,no,FAIL,FAIL,FAIL,FAIL,"kind: got picker; request: no request; page: missing 'Mount Holyoke College'; missing 'Wellesley College'; shape: schools: 0 named in the table, expected each school",7.44,0.001492
-C14,2,dev,"Does Smith College offer academic counseling, career placement, and on-campus childcare?",answer,answer,yes,ok,ok,ok,ok,,13.14,0.002377
-C15,1,test,how many degrees did Marian University in Indiana award in the last ten years?,answer or ask,answer,yes,ok,ok,ok,ok,,12.49,0.001554
-C15,2,test,confirm 151786,answer,decline,no,FAIL,FAIL,FAIL,FAIL,kind: got decline; request: no request; page: missing 'Marian University'; shape: years: 10 of 10 years missing (2015-16...),7.22,0.000533
-C16,1,dev,is there any data helpful in choosing variables to explain institutional ai policies across sector types,answer or decline,decline,yes,ok,,,,,6.31,0.001057
-C16,2,dev,yes,ask or answer,clarify,yes,ok,,,,,3.75,0.000379
-C17,1,dev,How much does it cost to attend Harvard College in 2024-25?,answer,answer,yes,ok,,ok,ok,,14.86,0.001397
-C17,2,dev,Show Yale's undergraduate grant and scholarship percentages from 2014-15 through 2023-24.,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,kind: got clarify; request: no request; page: missing 'Yale University'; figure Yale 2024-25 57% not in table; shape: years: 10 of 10 years missing (2015-16...),6.51,0.001333
-C18,1,test,How many full-time and part-time instructional staff did Yale have in Fall 2024?,answer,answer,yes,ok,,ok,ok,,10.16,0.00117
-C19,1,dev,How many graduate students did Yale enroll in fall 2024?,answer,answer,yes,ok,ok,ok,ok,,6.38,0.000824
-C20,1,dev,Which years are available for Ivy League admission rates? Compare the latest available year.,answer,many,yes,ok,,ok,,,10.28,0.001274
-C21,1,test,What about part time student persistence,ask,clarify,yes,ok,,ok,,,7.92,0.001353
-C22,1,dev,Show a 10-year trend.,ask,clarify,yes,ok,,ok,,,4.94,0.000987
-C22,2,dev,Show a longitudinal trend,ask,clarify,yes,ok,,,,,6.39,0.000992
-C23,1,dev,"Show Yale, Harvard, and Princeton admission rates from 2015 through 2024.",answer,answer,yes,ok,ok,ok,ok,,8.83,0.001083
-C24,1,test,Set y-axis range to 0-200,decline,decline,yes,ok,,,,,3.82,0.000545
-C25,1,dev,Show fall enrollment for the Big Ten plus Notre Dame,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; page: figure Notre Dame fall 2024 13,042 not in table; shape: schools: 0 named in the table, expected each school",9.71,0.001184
-C25,2,dev,Which of them is the largest?,answer,answer,no,ok,ok,FAIL,FAIL,"page: figure Notre Dame fall 2024 13,042 not in table; shape: schools: 1 named in the table, expected each school",10.37,0.001272
-C26,1,dev,What is Yale's net price compared to other Ivy League schools?,ask or answer,answer,yes,ok,ok,ok,,,10.96,0.001258
-C26,2,dev,"I only need the average net price for students awarded grant or scholarship aid, 2023-24.",answer,answer,no,ok,FAIL,FAIL,ok,"request: measures COST2_NETPRICE.NPIST2, COST2_NETPRICE.NPGRN2; page: missing 'Ivy League'",12.14,0.001704
-C27,1,test,how many CS graduates from Yale,answer,answer,no,ok,ok,FAIL,ok,page: missing '11.01'; figure Yale 11.01 all degrees 2024-25 233 not in table,8.41,0.001251
-C27,2,test,it is not possible that Yale has no CS graduates,answer,answer,no,ok,,FAIL,,page: missing '11.01'; figure Yale 11.01 bachelor's 2024-25 150 not in table,9.95,0.00121
-C27,3,test,show me that over ten years,answer,answer,no,ok,ok,FAIL,ok,page: missing '11.01'; figure Yale 11.01 all degrees 2015-16 61 not in table,10.66,0.001282
-C28,1,dev,"How many bachelor's degrees did the Ivy League schools award in 2023-24, all together?",answer,answer,no,ok,FAIL,ok,ok,"request: measures DRVC.ASCDEG, DRVC.BASDEG, DRVC.MASDEG, DRVC.DOCDEGRS, DRVC.DOCDEGPP, DRVC.DOCDEGOT",11.84,0.001493
-C28,2,dev,break it down by school,answer,decline,no,FAIL,FAIL,FAIL,FAIL,"kind: got decline; request: no request; page: missing 'Brown University'; missing 'Yale University'; figure Brown 2024-25 1,944 not in table; figure Yale 2024-25 1,665 not in table; shape: schools: 0 named in the table, expected each school",8.88,0.001247
-C28,3,dev,now all of them together again,answer,answer,no,ok,FAIL,ok,ok,"request: measures DRVC.ASCDEG, DRVC.BASDEG, DRVC.MASDEG, DRVC.DOCDEGRS, DRVC.DOCDEGPP, DRVC.DOCDEGOT",10.56,0.001465
-C29,1,dev,"Total bachelor's degrees awarded by the Ivy League schools combined, for each of the last 5 years",answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2020-21 16,353 not in table; figure Ivy 2024-25 17,237 not in table",11.21,0.001467
-C29,2,dev,add those years up,answer,answer,no,ok,ok,FAIL,FAIL,"page: figure Ivy 2020-21 to 2024-25 summed 81,442 not in table; shape: years: 5 years in the table, expected sum",10.26,0.001262
-C29,3,dev,what is the yearly average over those years?,answer,decline,no,FAIL,FAIL,FAIL,ok,"kind: got decline; request: no request; page: figure Ivy yearly mean 2020-21 to 2024-25 16,288|16,288.4 not in table",5.7,0.001164
-C29,4,dev,show it year by year again,answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2020-21 16,353 not in table; figure Ivy 2024-25 17,237 not in table",13.37,0.001524
-C30,1,test,"Bachelor's degrees awarded at Yale, Harvard and Princeton in 2023-24",answer,answer,yes,ok,ok,ok,ok,,13.55,0.001558
-C30,2,test,show each year since 2019-20,answer,answer,yes,ok,ok,ok,ok,,11.83,0.001236
-C30,3,test,combine the three schools,answer,decline,no,FAIL,FAIL,FAIL,FAIL,"kind: got decline; request: no request; page: figure three 2020-21 4,462 not in table; figure three 2024-25 4,901 not in table; shape: years: 5 of 5 years missing (2020-21...)",7.72,0.001077
-C30,4,test,total over the whole period,answer,decline,no,FAIL,FAIL,FAIL,ok,"kind: got decline; request: no request; page: figure three, five years summed 22,216 not in table",7.76,0.001452
-C30,5,test,and by school,answer,answer,no,ok,ok,FAIL,FAIL,"page: figure 130794 five years summed 7,123 not in table; figure 166027 five years summed 8,785 not in table; figure 186131 five years summed 6,308 not in table; shape: years: 5 years in the table, expected sum",11.67,0.001714
-C31,1,dev,number of computer science bachelor's degrees in all schools,answer,answer,yes,ok,ok,ok,ok,,10.77,0.001565
-C31,2,dev,in the past 10 years,answer,answer,yes,ok,ok,ok,ok,,10.37,0.001166
-C31,3,dev,add them up,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: measures C_A.CTOTALT[AWLEVEL=5], C_A.CTOTALT[CIPCODE=11.07]; page: figure national ten years summed 311,231 not in table; shape: years: 10 years in the table, expected sum",13.27,0.001192
+conv,turn,split,question,expect,got,passed,kind,request,page,shape,why,seconds,cost_usd,say
+C01,1,dev,How many bachelor's degrees did Yale award in 2014-15?,answer,answer,yes,ok,ok,ok,ok,,16.39,0.001271,
+C01,2,dev,Compare Ivy League six-year bachelor graduation rates for the 2015 outcome year.,answer,answer,yes,ok,ok,ok,ok,,11.88,0.001299,
+C01,3,dev,Show Yale's six-year bachelor graduation rate for entering cohorts 2009 through 2018.,answer,answer,yes,ok,ok,ok,ok,,9.64,0.001129,
+C01,4,dev,How does this trend compare to a the average among Phd-enrolling universities nationally?,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,kind: got clarify; request: no request; page: missing 'research doctorates'; shape: years: 10 of 10 years missing (2015-16...),7.14,0.001396,
+C01,5,dev,can you create a trend line for Yale's peers?,clarify,clarify,no,ok,,FAIL,,page: missing 'comparison group',9.36,0.001406,
+C01,6,dev,Please create a trend for Ivies plus MIT and Stanford,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: schools [130794, 166683, 243744]; page: missing 'Massachusetts Institute of Technology'; missing 'Stanford University'; missing 'Ivy League'; figure Stanford 2024-25 92% not in table; shape: schools: 1 named in the table, expected each school",12.04,0.001467,
+C01,7,dev,MIT is massachusetts institute of technology,answer,answer,no,ok,FAIL,FAIL,ok,"request: schools [130794, 166683, 243744]; page: missing 'Stanford University'",11.74,0.001426,
+C02,1,dev,graduation rate for each year from 2015-16 to 2024-25 for Ivy league universities,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; page: missing 'Brown University'; missing 'Yale University'; figure Brown 2015-16 96% not in table; figure Brown 2024-25 96% not in table; shape: schools: 0 named in the table, expected each school",29.37,0.001532,
+C02,2,dev,do not combine schools,answer,answer,no,ok,ok,ok,FAIL,shape: years: 8 of 10 years missing (2016-17...),12.21,0.001306,
+C02,3,dev,I need each year,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,"kind: got clarify; request: no request; page: missing 'Brown University'; missing 'Yale University'; figure Brown 2015-16 96% not in table; figure Brown 2024-25 96% not in table; shape: schools: 0 named in the table, expected each school; years: 10 of 10 years missing (2015-16...)",7.04,0.001081,
+C03,1,test,how many dual enrollment students attended public 2-year colleges in new york in 2023-2024,answer,answer,yes,ok,ok,ok,ok,,15.95,0.001256,
+C03,2,test,at which 2 year colleges in new york are dual enrolled students at least 30% of the undergraduate headcount,answer|decline,decline,yes,ok,,,,,8.4,0.001492,
+C04,1,dev,"how has cost of attendance changed at university of chicago compared to harvard, princeton, yale, and stanford?",answer,answer,yes,ok,ok,ok,ok,,23.17,0.001822,
+C04,2,dev,Compare Ivy League admission rates in fall 2024.,answer,answer,yes,ok,ok,ok,ok,,10.57,0.00112,
+C04,3,dev,how has this changed since 10 years ago?,answer,answer,no,ok,ok,ok,FAIL,shape: years: 8 of 10 years missing (2016-17...),10.25,0.001355,
+C05,1,dev,What is the 10-year trend in completion rates for Rochester Institute of Technology,answer,answer,yes,ok,ok,ok,ok,,11.39,0.001407,
+C05,2,dev,compare RIT's completion rate to its peer institutions,clarify,answer,no,FAIL,,ok,,kind: got answer,11.83,0.001409,
+C05,3,dev,compare RIT's completion rate to its peer institutions,clarify,answer,no,FAIL,,ok,,kind: got answer,10.17,0.001295,
+C05,4,dev,"Worcester Polytechnic Institute, Case Western Reserve University, Stevens Institute of Technology, Drexel University and Northeastern University",answer,answer,no,ok,FAIL,ok,FAIL,request: operation school_vs_group; shape: years: 10 of 10 years missing (2015-16...),13.47,0.001677,
+C05,5,dev,use the instiutions in the example set,answer,answer,no,ok,ok,ok,FAIL,shape: years: 10 of 10 years missing (2015-16...),12.54,0.00149,
+C05,6,dev,compare these same institutions on their ten year trends for expenditures per student FTE,answer|clarify,answer,yes,ok,ok,,ok,,11.59,0.001667,
+C06,1,test,how many dual enrollment students are there?,answer,answer,yes,ok,ok,ok,ok,,10.37,0.00116,
+C06,2,test,most recent year for all colleges,answer,answer,yes,ok,ok,ok,ok,,10.11,0.001371,
+C06,3,test,both,clarify,clarify,yes,ok,,ok,,,2.91,0.000364,
+C06,4,test,dual enrollment students for all colleges,answer,answer,yes,ok,ok,ok,ok,,9.11,0.001281,
+C06,5,test,"how many colleges have more than 10,000 dual enrolled students?",answer,answer,yes,ok,ok,ok,ok,,9.78,0.001329,
+C06,6,test,"can you list them in rank order from largest to smallest, showing the college name and number of dual enrollment students?",answer,answer,yes,ok,ok,ok,ok,,10.7,0.001734,
+C07,1,dev,How does FRCC compare against other Colorado community colleges in enrollment and outcomes trends over time?,clarify,answer,no,FAIL,,ok,,kind: got answer,19.82,0.002093,
+C07,2,dev,All public 2-year colleges. Graduation rate.,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; measures DRVGR.GRRTTOT; schools []; page: missing 'Front Range Community College'; figure FRCC enrollment fall 2024 21,970 not in table; shape: schools: 0 named in the table, expected each school",14.31,0.001514,
+C08,1,dev,what are the 10 institutions with the best return on investment?,decline,decline,yes,ok,,ok,,,7.37,0.001045,
+C08,2,dev,rank using equal weighting for net price and graduation rate,decline,decline,yes,ok,,,,,7.68,0.001432,
+C09,1,test,Any variable that shows economic Mobility,answer|decline,decline,yes,ok,,ok,,,6.11,0.000909,
+C09,2,test,Do you have something like income after graduation,decline,decline,yes,ok,,ok,,,5.83,0.000687,
+C09,3,test,What is college scorecard,answer|decline,answer,yes,ok,ok,ok,,,4.8,0.000601,
+C09,4,test,What is the universe with the lowest net cost?,answer|clarify,clarify,no,ok,FAIL,ok,ok,request: no request,9.81,0.001405,
+C09,5,test,Where does income data come from in ipeds,answer|decline,decline,no,ok,,FAIL,,page: missing 'income',7.44,0.001146,
+C10,1,dev,hawaii,clarify,clarify,yes,ok,,ok,,,7.81,0.001083,
+C10,2,dev,i'd like a profile of students entering and graduating out of UH campuses,answer|clarify,picker,yes,ok,,ok,,,9.68,0.00162,
+C10,3,dev,"connect enrollment and graduation in STEM or med-related majors, by demographics (eg. ethnicity, HS of graduation, SAT)",answer|decline,clarify,no,FAIL,,,,kind: got clarify,7.98,0.001436,
+C10,4,dev,1 ALL 2 trend 3 yes 4 broad,clarify,clarify,yes,ok,,,,,5.46,0.001101,
+C11,1,dev,what was the fall enrollment for wsu tehc,answer|clarify,answer,yes,ok,ok,ok,ok,,9.95,0.001319,
+C11,2,dev,wichita state university tech is what I am looking for,answer,answer,yes,ok,ok,ok,ok,,9.37,0.001113,
+C12,1,test,how did the student body (characteristics) of Syracuse University change from 2015 to 2023,answer|clarify,clarify,yes,ok,,,,,8.98,0.001726,
+C13,1,dev,Michigan enrollment,clarify,clarify,yes,ok,,ok,,,6.5,0.000993,
+C13,2,dev,Another topic for Michigan,clarify,clarify,yes,ok,,,,,4.4,0.00067,
+C14,1,dev,"Do Smith, Mount Holyoke, and Wellesley offer bachelor's and master's degrees?",answer,picker,no,FAIL,FAIL,FAIL,FAIL,"kind: got picker; request: no request; page: missing 'Mount Holyoke College'; missing 'Wellesley College'; shape: schools: 0 named in the table, expected each school",7.44,0.001492,
+C14,2,dev,"Does Smith College offer academic counseling, career placement, and on-campus childcare?",answer,answer,yes,ok,ok,ok,ok,,13.14,0.002377,
+C15,1,test,how many degrees did Marian University in Indiana award in the last ten years?,answer|clarify,answer,yes,ok,ok,ok,ok,,12.49,0.001554,
+C15,2,test,confirm 151786,answer,decline,no,FAIL,FAIL,FAIL,FAIL,kind: got decline; request: no request; page: missing 'Marian University'; shape: years: 10 of 10 years missing (2015-16...),7.22,0.000533,
+C16,1,dev,is there any data helpful in choosing variables to explain institutional ai policies across sector types,answer|decline,decline,yes,ok,,,,,6.31,0.001057,
+C16,2,dev,yes,answer|clarify,clarify,yes,ok,,,,,3.75,0.000379,
+C17,1,dev,How much does it cost to attend Harvard College in 2024-25?,answer,answer,yes,ok,,ok,ok,,14.86,0.001397,
+C17,2,dev,Show Yale's undergraduate grant and scholarship percentages from 2014-15 through 2023-24.,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,kind: got clarify; request: no request; page: missing 'Yale University'; figure Yale 2024-25 57% not in table; shape: years: 10 of 10 years missing (2015-16...),6.51,0.001333,
+C18,1,test,How many full-time and part-time instructional staff did Yale have in Fall 2024?,answer,answer,yes,ok,,ok,ok,,10.16,0.00117,
+C19,1,dev,How many graduate students did Yale enroll in fall 2024?,answer,answer,yes,ok,ok,ok,ok,,6.38,0.000824,
+C20,1,dev,Which years are available for Ivy League admission rates? Compare the latest available year.,answer,many,yes,ok,,ok,,,10.28,0.001274,
+C21,1,test,What about part time student persistence,clarify,clarify,yes,ok,,ok,,,7.92,0.001353,
+C22,1,dev,Show a 10-year trend.,clarify,clarify,yes,ok,,ok,,,4.94,0.000987,
+C22,2,dev,Show a longitudinal trend,clarify,clarify,yes,ok,,,,,6.39,0.000992,
+C23,1,dev,"Show Yale, Harvard, and Princeton admission rates from 2015 through 2024.",answer,answer,yes,ok,ok,ok,ok,,8.83,0.001083,
+C24,1,test,Set y-axis range to 0-200,decline,decline,yes,ok,,,,,3.82,0.000545,
+C25,1,dev,Show fall enrollment for the Big Ten plus Notre Dame,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; page: figure Notre Dame fall 2024 13,042 not in table; shape: schools: 0 named in the table, expected each school",9.71,0.001184,
+C25,2,dev,Which of them is the largest?,answer,answer,no,ok,ok,FAIL,FAIL,"page: figure Notre Dame fall 2024 13,042 not in table; shape: schools: 1 named in the table, expected each school",10.37,0.001272,
+C26,1,dev,What is Yale's net price compared to other Ivy League schools?,answer|clarify,answer,yes,ok,ok,ok,,,10.96,0.001258,
+C26,2,dev,"I only need the average net price for students awarded grant or scholarship aid, 2023-24.",answer,answer,no,ok,FAIL,FAIL,ok,"request: measures COST2_NETPRICE.NPIST2, COST2_NETPRICE.NPGRN2; page: missing 'Ivy League'",12.14,0.001704,
+C27,1,test,how many CS graduates from Yale,answer,answer,no,ok,ok,FAIL,ok,page: missing '11.01'; figure Yale 11.01 all degrees 2024-25 233 not in table,8.41,0.001251,
+C27,2,test,it is not possible that Yale has no CS graduates,answer,answer,no,ok,,FAIL,,page: missing '11.01'; figure Yale 11.01 bachelor's 2024-25 150 not in table,9.95,0.00121,
+C27,3,test,show me that over ten years,answer,answer,no,ok,ok,FAIL,ok,page: missing '11.01'; figure Yale 11.01 all degrees 2015-16 61 not in table,10.66,0.001282,
+C28,1,dev,"How many bachelor's degrees did the Ivy League schools award in 2023-24, all together?",answer,answer,no,ok,FAIL,ok,ok,"request: measures DRVC.ASCDEG, DRVC.BASDEG, DRVC.MASDEG, DRVC.DOCDEGRS, DRVC.DOCDEGPP, DRVC.DOCDEGOT",11.84,0.001493,
+C28,2,dev,break it down by school,answer,decline,no,FAIL,FAIL,FAIL,FAIL,"kind: got decline; request: no request; page: missing 'Brown University'; missing 'Yale University'; figure Brown 2024-25 1,944 not in table; figure Yale 2024-25 1,665 not in table; shape: schools: 0 named in the table, expected each school",8.88,0.001247,
+C28,3,dev,now all of them together again,answer,answer,no,ok,FAIL,ok,ok,"request: measures DRVC.ASCDEG, DRVC.BASDEG, DRVC.MASDEG, DRVC.DOCDEGRS, DRVC.DOCDEGPP, DRVC.DOCDEGOT",10.56,0.001465,
+C29,1,dev,"Total bachelor's degrees awarded by the Ivy League schools combined, for each of the last 5 years",answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2020-21 16,353 not in table; figure Ivy 2024-25 17,237 not in table",11.21,0.001467,
+C29,2,dev,add those years up,answer,answer,no,ok,ok,FAIL,FAIL,"page: figure Ivy 2020-21 to 2024-25 summed 81,442 not in table; shape: years: 5 years in the table, expected sum",10.26,0.001262,
+C29,3,dev,what is the yearly average over those years?,answer,decline,no,FAIL,FAIL,FAIL,ok,"kind: got decline; request: no request; page: figure Ivy yearly mean 2020-21 to 2024-25 16,288|16,288.4 not in table",5.7,0.001164,
+C29,4,dev,show it year by year again,answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2020-21 16,353 not in table; figure Ivy 2024-25 17,237 not in table",13.37,0.001524,
+C30,1,test,"Bachelor's degrees awarded at Yale, Harvard and Princeton in 2023-24",answer,answer,yes,ok,ok,ok,ok,,13.55,0.001558,
+C30,2,test,show each year since 2019-20,answer,answer,yes,ok,ok,ok,ok,,11.83,0.001236,
+C30,3,test,combine the three schools,answer,decline,no,FAIL,FAIL,FAIL,FAIL,"kind: got decline; request: no request; page: figure three 2020-21 4,462 not in table; figure three 2024-25 4,901 not in table; shape: years: 5 of 5 years missing (2020-21...)",7.72,0.001077,
+C30,4,test,total over the whole period,answer,decline,no,FAIL,FAIL,FAIL,ok,"kind: got decline; request: no request; page: figure three, five years summed 22,216 not in table",7.76,0.001452,
+C30,5,test,and by school,answer,answer,no,ok,ok,FAIL,FAIL,"page: figure 130794 five years summed 7,123 not in table; figure 166027 five years summed 8,785 not in table; figure 186131 five years summed 6,308 not in table; shape: years: 5 years in the table, expected sum",11.67,0.001714,
+C31,1,dev,number of computer science bachelor's degrees in all schools,answer,answer,no,ok,ok,FAIL,ok,"page: figure national 2024-25 88,834 not in table",10.77,0.001565,
+C31,2,dev,in the past 10 years,answer,answer,no,ok,ok,FAIL,ok,"page: figure national 2015-16 38,422 not in table; figure national 2024-25 88,834 not in table",10.37,0.001166,
+C31,3,dev,add them up,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: measures C_A.CTOTALT[AWLEVEL=5], C_A.CTOTALT[CIPCODE=11.07]; page: figure national ten years summed 661,631 not in table; shape: years: 10 years in the table, expected sum",13.27,0.001192,

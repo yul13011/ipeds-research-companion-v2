@@ -254,7 +254,7 @@ class Sheet(unittest.TestCase):
         class Broken:
             def append_row(self, *a, **k):
                 raise ConnectionError("offline")
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(config, "LOG_DIR", Path(d)),                 mock.patch.object(config, "QUESTIONS_SHEET", "sheet-id"), mock.patch.object(config, "SHEET_CREDENTIALS", "{}"),                 mock.patch.object(log, "open_sheet", lambda: Broken()), self.assertLogs("question_sheet", "ERROR"):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(config, "LOG_DIR", Path(d)),                 mock.patch.object(config, "QUESTIONS_SHEET", "sheet-id"), mock.patch.object(config, "SHEET_CREDENTIALS", "{}"),                 mock.patch.object(log, "open_sheet", lambda *a: (Broken(), list(log.QUESTION_COLUMNS))), self.assertLogs("question_sheet", "ERROR"):
             Log().question(dict(self.ROW))
             time.sleep(0.5)                                     # the write runs on its own thread
             self.assertEqual(json.loads((Path(d) / "questions.jsonl").read_text(encoding="utf-8"))["question"], "Ivies plus MIT")
@@ -263,9 +263,10 @@ class Sheet(unittest.TestCase):
         class Good:
             def append_row(self, values, **k):
                 written.append(values)
-        with mock.patch.object(log, "open_sheet", lambda: Good()):
-            log.to_sheet(log.sheet_row(self.ROW)).join(5)
+        with mock.patch.object(log, "open_sheet", lambda *a: (Good(), list(log.QUESTION_COLUMNS))):
+            log.to_sheet(dict(log.sheet_values(dict(self.ROW, who="owner", question_id="q1")))).join(5)
         self.assertEqual(written[0][3], "Ivies plus MIT")
+        self.assertEqual(written[0][-2:], ["owner", "q1"])
 
 
 class SheetColumns(unittest.TestCase):
@@ -294,28 +295,67 @@ class SheetColumns(unittest.TestCase):
         row = dict(zip(log.COLUMNS, log.sheet_row(dict(outcome="decline", missing="not collected"))))
         self.assertEqual((row["interpreted_as"], row["n_rows"], row["had_value"]), ("", "", ""))
 
-    def test_an_existing_twelve_column_header_is_extended_in_place(self):
+    def test_an_existing_header_is_extended_in_place(self):
+        """P5: the sheet's columns are matched by name. Missing ones are added at the far right, writing only the new
+        header cells; the owner's own "who" column (after the first twelve, or after all sixteen) is used as it is."""
         class Sheet:
             col_count = 12
             def __init__(self, first): self.first, self.updated, self.added = first, None, 0
             def row_values(self, n): return list(self.first)
             def add_cols(self, n): self.added += n
-            def update(self, range_name, values): self.updated = values[0]
+            def update(self, range_name, values): self.updated = (range_name, values[0])
         class Book:
             def __init__(self, ws): self.ws = ws
             def worksheet(self, name): return self.ws
-        for first, ok in [(log.COLUMNS[:12], True), ((), True), (("something", "else"), False)]:
+        twelve, extra = list(log.COLUMNS[:12]), ["interpreted_as", "n_rows", "had_value", "app_version"]
+        cases = [(twelve, ("M1", extra + ["who", "question_id"])),
+                 (twelve + ["who"], ("N1", extra + ["question_id"])),
+                 (list(log.COLUMNS) + ["who"], ("R1", ["question_id"])),
+                 (list(log.QUESTION_COLUMNS), None),
+                 ([], ("A1", list(log.QUESTION_COLUMNS))),
+                 (["something", "else"], RuntimeError)]
+        for first, expected in cases:
             ws = Sheet(first)
             client = mock.Mock(open_by_key=lambda ref: Book(ws))
             gspread = mock.Mock(service_account_from_dict=lambda creds: client, WorksheetNotFound=KeyError)
-            with mock.patch.dict(sys.modules, gspread=gspread), mock.patch.dict(log._SHEET, worksheet=None),                     mock.patch.object(config, "SHEET_CREDENTIALS", "{}"), mock.patch.object(config, "QUESTIONS_SHEET", "id"):
-                if ok:
-                    log.open_sheet()
-                    self.assertEqual((ws.updated, ws.added), (list(log.COLUMNS), 4))
-                else:
+            with self.subTest(first=first), mock.patch.dict(sys.modules, gspread=gspread), mock.patch.dict(log._SHEET, tabs={}),                     mock.patch.object(config, "SHEET_CREDENTIALS", "{}"), mock.patch.object(config, "QUESTIONS_SHEET", "id"):
+                if expected is RuntimeError:
                     with self.assertRaises(RuntimeError):
                         log.open_sheet()
                     self.assertIsNone(ws.updated)
+                    continue
+                got, header = log.open_sheet()
+                self.assertEqual(ws.updated, expected)
+                self.assertEqual(header[:len(first)], first)                 # no filled cell changes
+                self.assertEqual(set(header), set(log.QUESTION_COLUMNS))
+                self.assertEqual(ws.added, max(0, len(header) - 12) if expected else 0)   # nothing new: nothing written
+
+    def test_values_go_under_their_own_column(self):
+        """With the owner's "who" after the first twelve, each value still lands under its own name."""
+        written = []
+        class Good:
+            def append_row(self, values, **k): written.append(values)
+        header = list(log.COLUMNS[:12]) + ["who"] + list(log.COLUMNS[12:]) + ["question_id"]
+        with mock.patch.object(log, "open_sheet", lambda *a: (Good(), header)):
+            log.to_sheet(log.sheet_values(dict(question="q", who="user", question_id="ab12cd34"))).join(5)
+        row = dict(zip(header, written[0]))
+        self.assertEqual((row["question"], row["who"], row["question_id"]), ("q", "user", "ab12cd34"))
+
+    def test_the_feedback_tab_is_made_with_its_columns(self):
+        class Sheet:
+            col_count = 8
+            def __init__(self): self.updated = None
+            def row_values(self, n): return []
+            def update(self, range_name, values): self.updated = (range_name, values[0])
+        made = Sheet()
+        class Book:
+            def worksheet(self, name): raise KeyError(name)
+            def add_worksheet(self, title, rows, cols): self.title = title; return made
+        book = Book()
+        gspread = mock.Mock(service_account_from_dict=lambda creds: mock.Mock(open_by_key=lambda ref: book), WorksheetNotFound=KeyError)
+        with mock.patch.dict(sys.modules, gspread=gspread), mock.patch.dict(log._SHEET, tabs={}),                 mock.patch.object(config, "SHEET_CREDENTIALS", "{}"), mock.patch.object(config, "QUESTIONS_SHEET", "id"):
+            log.open_sheet("feedback", log.FEEDBACK_COLUMNS)
+        self.assertEqual((book.title, made.updated), ("feedback", ("A1", list(log.FEEDBACK_COLUMNS))))
 
 
 class HostedLog(unittest.TestCase):

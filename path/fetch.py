@@ -4,6 +4,7 @@ Every figure comes from here. Missing values stay missing: they are never counte
 each table says how many schools had no value. Group rates and averages add up the counts
 across schools first and divide once (rates.csv), never averaging school figures.
 """
+import copy
 import sys
 from collections import defaultdict
 
@@ -38,11 +39,11 @@ class Data:
         return dict(self.q(f'SELECT UNITID, "{column}" FROM "{table}" WHERE {" AND ".join(where)}', *args))
 
     def parts_of(self, table, column, code):
-        """The codes a series row adds up in this year (category_codes.csv `sum_of`, on rows with a CIP level), or None."""
+        """The codes a series or subject row adds up in this year (category_codes.csv `sum_of`; subjects.csv), or None."""
         if not hasattr(self, "_parts"):
             self._parts = {}
             for t, c, k, summed, years in self.q('SELECT "table", "column", code, sum_of, years FROM dict_category_codes '
-                                                 "WHERE level = 'series' AND sum_of IS NOT NULL"):
+                                                 "WHERE level IN ('series', 'subject') AND sum_of IS NOT NULL"):
                 first, _, last = (years or "0-9999").partition("-")
                 if int(first) <= self.year <= int(last or first):
                     self._parts[(t, c.upper(), str(k))] = [x.strip() for x in summed.split(",") if x.strip()]
@@ -128,11 +129,19 @@ def school_counts(m, data):
 
 def group_figure(m, members, data):
     """One figure for a set of schools. Returns a list of rows: label, value, reporting, missing, numerator, denominator."""
-    if m.get("method") == "sum":
+    if m.get("method") == "unweighted":                 # a ratio with no counts: the plain mean of school values
         values = data.column(m["table"], m["column"], m["rows"])
         got = [values[u] for u in members if values.get(u) is not None]
-        return [dict(label=m["name"], value=sum(got) if got else None, reporting=len(got), missing=len(members) - len(got),
-                     numerator=None, denominator=None, form=m["form"])]
+        what = "percentages" if unit_of(m) == "percent" else "values"
+        return [dict(label=f"{m['name']} (unweighted average of {len(got)} schools' {what})", value=sum(got) / len(got) if got else None,
+                     reporting=len(got), missing=len(members) - len(got), numerator=None, denominator=None, form=m["form"])]
+    if m.get("method") in ("sum", "mean"):              # mean: the total divided by the schools reporting (Part A)
+        values = data.column(m["table"], m["column"], m["rows"])
+        got = [values[u] for u in members if values.get(u) is not None]
+        mean = m["method"] == "mean"
+        value = (sum(got) / len(got) if mean else sum(got)) if got else None
+        return [dict(label=m["name"] + (" (mean per school)" if mean else ""), value=value, reporting=len(got),
+                     missing=len(members) - len(got), numerator=None, denominator=None, form=m["form"])]
     out = []
     for r in m["rates"]:
         scope = members if r["members"] is None else members & r["members"]
@@ -205,6 +214,7 @@ def fetch(plan, db):
         return result
     data = Data(db)
     OPS[plan["operation"]](plan, data, result)
+    look_around(plan, db, result)                       # change C: an empty field of study, its related rows
     campus_notes(plan, data, result, shown_schools(plan, result))
     if getattr(data, "unlabelled", False):              # a coded answer the codebook gives no label for
         result["notes"].append(say(db, "no label"))
@@ -431,3 +441,93 @@ def topic(plan, data, result):
 
 OPS = {"schools": schools, "rank": rank, "list": listing, "count_schools": count_schools, "group": group, "split": split,
        "school_vs_group": school_vs_group, "breakdown": breakdown, "define": topic, "data_exists": topic}
+
+
+# ---- Change C (owner decisions 9.6 and 2026-12-02): looking around a field of study that comes back empty
+LOOK_QUERIES = 3                                        # at most this many extra queries, each for every school asked
+
+
+def look_around(plan, db, result):
+    """For named schools whose figure is empty on a field of study (a CIPCODE row), look at the related rows the
+    dictionary names, with at most three queries: the other series of the same family and the family total; the
+    other award levels of the same field; and the latest earlier year with a figure. Found figures go in a message
+    (numbers from these queries only) and become offers, best first, at most three. Nothing is swapped in."""
+    if plan["operation"] != "schools" or plan.get("trend") or not plan["schools"]:
+        return
+    data, ids = Data(db), [s["id"] for s in plan["schools"]]
+    m = next((m for m in plan["measures"] if m.get("column") and "CIPCODE" in {c.upper() for c in m["rows"] or {}}), None)
+    if m is None or any(isinstance(c, tuple) for r in result["rows"] for c in r[1:]):
+        return                                          # not a field of study, or some school has a figure
+    rows = {c.upper(): str(v) for c, v in m["rows"].items()}
+    code, table, col = rows.pop("CIPCODE"), m["table"], m["column"]
+    parts = data.parts_of(table, "CIPCODE", code) or [code]
+    info = lambda k: data.q('SELECT label, level, parent FROM dict_category_codes WHERE in_latest = \'yes\' AND "table" = ? '
+                            'AND "column" = \'CIPCODE\' AND code = ?', table, k)
+    field = lambda k: say(db, "field of study", label=(info(k) or [(k,)])[0][0], code=k)
+    def query(where, args, by, codes, years=False):     # {(key, unitid): value}, only values above zero
+        sql = (f'SELECT {by}, UNITID, SUM("{col}") FROM "{table}" WHERE {"year < ?" if years else "year = ?"} AND '
+               f'UNITID IN ({",".join("?" * len(ids))}) AND CAST(CIPCODE AS TEXT) IN ({",".join("?" * len(codes))})'
+               + "".join(f' AND CAST("{c}" AS TEXT) = ?' for c in where) + f" GROUP BY {by}, UNITID")
+        return {(k, u): v for k, u, v in data.q(sql, data.year, *ids, *codes, *where.values(), *args) if v and v > 0}
+    known = [(p, info(p)[0]) for p in parts if info(p)]  # a family part is its own family; a series names its parent
+    family = sorted({p if lv == "family" else parent for p, (_, lv, parent) in known} - {None})
+    near = [k for (k,) in data.q('SELECT code FROM dict_category_codes WHERE in_latest = \'yes\' AND "table" = ? AND '
+                                 '"column" = \'CIPCODE\' AND level = \'series\' AND parent IN (%s)' % ",".join("?" * len(family)),
+                                 table, *family) if k not in parts] + [f for f in family if f not in parts] if family else []
+    found = {}
+    if near:                                            # 1. the family's other series and its total
+        found["family"] = query(rows, [], "CAST(CIPCODE AS TEXT)", near)
+    if "AWLEVEL" in rows:                               # 2. the same field at the other award levels
+        others = {c: v for c, v in rows.items() if c != "AWLEVEL"}
+        found["levels"] = {k: v for k, v in query(others, [], "CAST(AWLEVEL AS TEXT)", parts).items() if k[0] != rows["AWLEVEL"]}
+    found["years"] = query(rows, [], "year", parts, years=True)   # 3. the latest earlier year with a figure
+    def best(kind):                                     # key -> total over the schools, largest first
+        tot = {}
+        for (k, _), v in found.get(kind, {}).items():
+            tot[k] = tot.get(k, 0) + v
+        return sorted(tot, key=lambda k: -tot[k]) if kind != "years" else sorted(tot, reverse=True)
+    n = lambda v: f"{v:,.0f}"
+    pattern = (data.q("SELECT period FROM dict_measures WHERE UPPER(\"table\" || '.' || variable) = UPPER(?)", m["id"]) or
+               [(None,)])[0][0] or (data.q('SELECT period FROM dict_year_meaning WHERE "table" = ?', table) or [(None,)])[0][0]
+    def period(y):                                      # a release's period as the user names it ("2022-23"), and its
+        from path.trend import calendar_years           # first calendar year, which picks that release in a request
+        from path.request import fill_years
+        years = sorted(calendar_years(fill_years(pattern, y))) or [y]
+        return (f"{years[0]}-{years[-1] % 100:02d}" if len(years) > 1 else str(years[0])), years[0]
+    lines, offers = [], []
+    what = m.get("shown_as") or m["name"]
+    level_name = lambda k: (data.q('SELECT label FROM dict_category_codes WHERE "table" = ? AND "column" = \'AWLEVEL\' AND code = ?',
+                                   table, k) or [(k,)])[0][0]
+    row_name = " + ".join(parts) if len(parts) > 1 else code
+    for s in plan["schools"][:3]:
+        bits = []
+        fam = [(k, found["family"][(k, s["id"])]) for k in best("family") if (k, s["id"]) in found.get("family", {})][:3]
+        if fam:
+            bits.append(say(db, "look around family", figures="; ".join(f"{n(v)} under {field(k)}" for k, v in fam)))
+        lev = [(k, found["levels"][(k, s["id"])]) for k in best("levels") if (k, s["id"]) in found.get("levels", {})][:3]
+        if lev:
+            bits.append(say(db, "look around levels", figures="; ".join(f"{n(v)} ({level_name(k)})" for k, v in lev)))
+        yr = next(((k, found["years"][(k, s["id"])]) for k in best("years") if (k, s["id"]) in found["years"]), None)
+        if yr:
+            bits.append(say(db, "look around years", year=period(yr[0])[0], figure=n(yr[1])))
+        head = say(db, "look around", school=s["name"], what=what, row=row_name, year=period(data.year)[0])
+        lines.append(" ".join([head] + bits) if bits else say(db, "look around none", school=s["name"], row=row_name,
+                                                                year=period(data.year)[0]))
+    def offer(text, column=None, value=None, year=None):
+        r = copy.deepcopy(plan["request"])
+        for x in r["measures"]:
+            if x["id"] == m["id"] and column:
+                x["row"] = [c for c in x["row"] or [] if c["column"].upper() != column] + [dict(column=column, code=value)]
+        if year:                                        # stated as the period it covers, which picks that release
+            r["year"] = dict(r["year"], stated=period(year)[0], kind=None, span="one year", start=period(year)[1],
+                             end=None, last=None, change=False)
+        offers.append(dict(label=text, request=r))
+    for kind in ("series", "family"):                    # the best other series, then the family total
+        pick = [k for k in best("family") if (k in family) == (kind == "family")][:1]
+        if pick:
+            offer(say(db, "look around offer", what=field(pick[0])), "CIPCODE", pick[0])
+    if best("levels"):
+        offer(say(db, "look around offer", what=level_name(best("levels")[0])), "AWLEVEL", best("levels")[0])
+    if best("years"):
+        offer(say(db, "look around offer", what=period(best("years")[0])[0]), year=best("years")[0])
+    result["look_around"] = dict(message=" ".join(lines), offers=offers[:LOOK_QUERIES])

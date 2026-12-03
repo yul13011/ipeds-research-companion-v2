@@ -1107,7 +1107,7 @@ C_A,CIPCODE,22,Legal Professions and Studies,,part,,Degrees by field of study,99
 C_A,CIPCODE,23,English Language and Literature/Letters,,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
 C_A,CIPCODE,24,"Liberal Arts and Sciences, General Studies and Humanities",,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
 C_A,CIPCODE,25,Library Science,,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
-C_A,CIPCODE,26,Biological and Biomedical Sciences,biology,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
+C_A,CIPCODE,26,Biological and Biomedical Sciences,,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
 C_A,CIPCODE,27,Mathematics and Statistics,,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
 C_A,CIPCODE,29,Military Technologies and Applied Sciences,,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
 C_A,CIPCODE,30,Multi/Interdisciplinary Studies,,part,,Degrees by field of study,99,AWLEVEL = 12; MAJORNUM = 1,,,,,family,
@@ -1225,7 +1225,7 @@ C_A,CIPCODE,11.03,Data Processing,,part,,Degrees by series within a field,parent
 C_A,CIPCODE,11.04,Information Science/Studies,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
 C_A,CIPCODE,11.05,Computer Systems Analysis,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
 C_A,CIPCODE,11.06,Data Entry/Microcomputer Applications,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
-C_A,CIPCODE,11.07,Computer Science,computer science; CS,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
+C_A,CIPCODE,11.07,Computer Science,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
 C_A,CIPCODE,11.08,Computer Software and Media Applications,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
 C_A,CIPCODE,11.09,Computer Systems Networking and Telecommunications,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
 C_A,CIPCODE,11.10,Computer/Information Technology Administration and Management,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,11
@@ -1493,7 +1493,7 @@ C_A,CIPCODE,45.02,Anthropology,anthropology,part,,Degrees by series within a fie
 C_A,CIPCODE,45.03,Archeology,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
 C_A,CIPCODE,45.04,Criminology,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
 C_A,CIPCODE,45.05,Demography,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
-C_A,CIPCODE,45.06,Economics,econ,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
+C_A,CIPCODE,45.06,Economics,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
 C_A,CIPCODE,45.07,Geography and Cartography,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
 C_A,CIPCODE,45.09,International Relations and National Security Studies,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
 C_A,CIPCODE,45.10,Political Science and Government,political science; poli sci; government,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,45
@@ -1573,7 +1573,7 @@ C_A,CIPCODE,51.34,Alternative and Complementary Medical Support Services,,part,,
 C_A,CIPCODE,51.35,Somatic Bodywork and Related Therapeutic Services,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,51
 C_A,CIPCODE,51.36,Movement and Mind-Body Therapies and Education,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,51
 C_A,CIPCODE,51.37,Energy and Biologically Based Therapies,,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,51
-C_A,CIPCODE,51.38,"Registered Nursing, Nursing Administration, Nursing Research and Clinical Nursing",nursing,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,51
+C_A,CIPCODE,51.38,"Registered Nursing, Nursing Administration, Nursing Research and Clinical Nursing",,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,51
 C_A,CIPCODE,51.39,"Practical Nursing, Vocational Nursing and Nursing Assistants",,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,51
 C_A,CIPCODE,51.99,"Health Professions and Related Clinical Sciences, Other",,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,51
 C_A,CIPCODE,52.01,"Business/Commerce, General",,part,,Degrees by series within a field,parent,AWLEVEL = 12; MAJORNUM = 1,,,,,series,52

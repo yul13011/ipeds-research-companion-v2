@@ -17,5 +17,14 @@
  "error_daily": "The app has answered as many questions as it can today. Please come back tomorrow. Explore IPEDS and the definitions browser still work.",
  "error_conversation": "This conversation has reached its limit of 40 questions. Click \"Clear conversation\" to start a new one.",
  "error_app": "The request could not finish. No partial result was published. Please try again, or ask it another way.",
- "error_database": "The IPEDS database isn't available, so the app can't answer questions. If you run the app yourself, build the database first: python build/build_data.py"
+ "error_database": "The IPEDS database isn't available, so the app can't answer questions. If you run the app yourself, build the database first: python build/build_data.py",
+ "working": "Working on it… {seconds} s",
+ "stop_button": "Stop",
+ "trace_title": "How I got this answer",
+ "feedback_comment": "Anything to add? (optional)",
+ "feedback_send": "Send",
+ "feedback_thanks": "Thanks for the feedback.",
+ "feedback_limit": "Thanks. This session has sent as much feedback as it can.",
+ "app_feedback_title": "Send feedback about the app",
+ "app_feedback_label": "What works, what doesn't, or what you'd like it to do. Please don't include your name or email."
 }

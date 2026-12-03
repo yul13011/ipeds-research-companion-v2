@@ -68,9 +68,9 @@ class Fields(unittest.TestCase):
                            "AND in_latest='yes'"), [(405,)])
         self.assertEqual(q("SELECT COUNT(*) FROM dict_category_codes WHERE \"table\"='C_A' AND level='family'"), [(38,)])
         self.assertEqual(q("SELECT label, synonyms, parent FROM dict_category_codes WHERE \"table\"='C_A' AND code='45.06'"),
-                         [("Economics", "econ", "45")])
+                         [("Economics", None, "45")])           # "econ" is the subject's word (P4)
         self.assertEqual(q("SELECT synonyms FROM dict_category_codes WHERE \"table\"='C_A' AND code IN ('26', '26.01') ORDER BY code"),
-                         [("biology",), (None,)])                       # biology is the family (owner decision)
+                         [(None,), (None,)])                            # "biology" is the subject Biology = 26 (P4)
         self.assertEqual(q("SELECT COUNT(*), MAX(label) FROM dict_category_codes WHERE \"table\"='C_A' AND code='51.38'"),
                          [(1, "Registered Nursing, Nursing Administration, Nursing Research and Clinical Nursing")])   # full name
         self.assertEqual(q("SELECT label, years FROM dict_category_codes WHERE \"table\"='C_A' AND code='31.05' ORDER BY years"),
@@ -82,12 +82,12 @@ class Fields(unittest.TestCase):
     def test_econ_phds_are_found_by_their_words(self):
         s = shortlist.shortlist("how many econ phds are awarded?", DB)
         rows = {(r["column"], r["code"]) for r in s["rows"] if r["table"] == "C_A"}
-        self.assertLessEqual({("CIPCODE", "45.06"), ("AWLEVEL", "17")}, rows)
+        self.assertLessEqual({("CIPCODE", "S:Economics"), ("AWLEVEL", "17")}, rows)   # the subject (P4)
 
     # ---- the five questions of the change order
     def test_economics_phds_nationally(self):
         page = self.ask("how many econ phds are awarded nationally?",
-                        req("group", measures=[M("C_A.CTOTALT", [("CIPCODE", "45.06"), ("AWLEVEL", "17")])]))
+                        req("group", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics"), ("AWLEVEL", "17")])]))
         self.assertEqual(page["kind"], "answer")
         scope = "National universe"                                 # no group named: the national universe
         expected = self.v("SELECT SUM(c.CTOTALT) FROM C_A c JOIN group_membership g ON g.unitid = c.UNITID AND g.year = c.year "
@@ -191,13 +191,13 @@ class Fields(unittest.TestCase):
     # ---- a measure choice that matches exactly one reading counts as that reading (owner decision 2026-11-30)
     def test_award_level_17_counts_as_the_research_doctorate_reading(self):
         page = self.ask("how many econ phds did Yale award?",
-                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "45.06"), ("AWLEVEL", "17")])],
+                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics"), ("AWLEVEL", "17")])],
                             schools=[dict(name="Yale", id=YALE)]))
         self.assertEqual(page["kind"], "answer")
         self.assertIn("Doctorates are read as research/scholarship doctorates", page["interpreted"])
         self.assertEqual(page["offers"], ["Professional-practice doctorates"])
         page = self.ask("how many econ bachelor's degrees did Yale award?",          # another award level: no reading
-                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "45.06"), ("AWLEVEL", "5")])],
+                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics"), ("AWLEVEL", "5")])],
                             schools=[dict(name="Yale", id=YALE)]))
         self.assertNotIn("doctorates", page["interpreted"])
         self.assertFalse(page.get("offers"))

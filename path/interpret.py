@@ -1,7 +1,8 @@
 """Step 3, Interpret: the one model call.
 
-The model is shown the shortlist for this question, the previous request, any pending
-clarifying options, and the question, each shortlist item with a short tag. It returns one
+The model is shown the shortlist for this question, the conversation so far (the last turns in short form, each with
+its complete request: change A, owner decision 2026-12-02), the offers open, and the question, each shortlist item
+with a short tag. It returns one
 structured reply in tags (request.reply_schema, built for this question), enforced by the API's
 structured output; code maps the tags back to real IDs. It never writes SQL and never produces a number.
 
@@ -20,41 +21,38 @@ Rules:
 - Every item in the SHORTLIST has a tag (M1 measure, S1 school, G1 group, R1 category row, B1 breakdown set,
   T1 term reading, O1 outside-IPEDS topic, C1 explanation, D1 glossary entry). Answer with tags only. If what the question needs has no tag,
   decline and say what is missing.
-- Never write SQL and never state a number from the data.
 - Leave a field empty when it does not apply: "" for a tag, a choice or text, 0 for a number, an empty list. Fill only the parts the kind you choose needs.
 - Choose kind, and fill `requests` to match:
-  request: one complete request for a new question (its label can be empty).
-  edit: a follow-up that changes the PREVIOUS REQUEST ("add Northeastern", "now for Texas", "rank them",
-        "break that down by gender"). List each changed field in `changes` with add, remove or replace, and put only
-        the new values in one item of `requests`. Leave everything else to the previous request.
-        "Go back", "as before", "back to all eight": one change with action back (any field). The app restores
-        the whole earlier request, operation included; do not rebuild it field by field.
-        A reference to schools already named ("the example set", "those schools", "the same institutions", "them")
-        means the schools in the PREVIOUS REQUEST: keep them; never pick new schools for it.
-  options: the question has two or three reasonable readings. Give each as a complete request with a short label.
-  choose: the user is answering the PENDING OPTIONS ("the first one", "B", "both"). Give their 0-based numbers.
-        If no PENDING OPTIONS are open, a reply like that still is kind choose, with chosen empty: the app asks what
-        the user means.
-        If PENDING OPTIONS are open and the user changes something without choosing ("show 2023-24"), return an
-        edit with that change; the app applies it to every option and asks again.
+  request: one complete request. Write a follow-up in full: copy from the last REQUEST in the CONVERSATION every
+        part the user did not change, and change only what they changed ("add Northeastern", "now for Texas", "rank
+        them", "show each year", "add them up"). "Go back", "as before": write that earlier REQUEST again.
+        "Those schools", "them", "their average", "which of those": the schools in the last LISTED line, else in
+        the CONVERSATION. Schools named to compare a school with join it. A school or group named with no figure
+        ("tell me about Stanford"): kind request, measures empty.
+        A year given as an entering cohort does not carry to a figure of another kind.
+        Keep a scope the user does not change; widen it when they do ("all public 2-year colleges" after Colorado
+        ones means nationally).
+  options: two or three reasonable readings, each a complete request with a short label. A change made while options
+        are open ("show 2023-24") gives the options again with that change.
+  choose: the user takes an offer ("yes", "do that", "the first one", "both"): its 0-based numbers from OFFERS OPEN,
+        or chosen empty if none is open.
   decline: the question cannot be run as asked. Put in `requests` the one request you would have made, as far as
         the question allows (its school, group, measure and year), so a follow-up can change it. Set `missing`:
         measure (no listed measure fits), group, calculation, breakdown, not a data question, other.
-        Never decline, or add a note or an outside topic, because of the years asked for: write the years as the user
-        named them, and the app checks which years it holds. Use "not in IPEDS" only with an outside-IPEDS topic (O tag) in the request;
+        Never decline, or add a note or outside topic, for the years asked: write them as named;
+        the app checks which years it holds. Use "not in IPEDS" only with an outside-IPEDS topic (O tag) in the request;
         never decide on your own that IPEDS lacks something: if nothing listed fits, use measure.
         If the question as a whole is about an outside-IPEDS topic (O tag), the request names no measure.
         If only one part of the question is outside IPEDS and another part can be answered, do not decline:
         return a request for the part that can be answered, with the O tag in outside.
-        reason and closest are for the app's log only; keep each to one short sentence (at most 25 words).
-  about_decline: the user asks about the answer the app just declined: "why not?" (about = why),
-        "where can I find that?" (where), "what can you show instead?" (instead). Fill decline.about only.
-  search: nothing on the SHORTLIST fits what the question needs (a measure, a group, a school). Put in search_words
-        a few plain words for the missing item only, in the words a data dictionary would use ("total fall
-        enrollment", "community colleges", "University of Missouri"); leave out the rest of the question. The app
-        searches and shows the shortlist again with what it found first. Use it only while SEARCHES LEFT is above 0,
-        and only before deciding to decline for want of a measure, group or school. With no searches left, answer
-        from the shortlist or decline. For every other kind, search_words is empty.
+  answer_about: the user asks about the last answer or decline ("is that a total?", "why not?", "where can I find
+        that?"): the reply in say, requests empty. "What can you show instead?" is choose, from OFFERS OPEN.
+  search: nothing on the SHORTLIST fits (a measure, group or school): in search_words, a few plain words for the
+        missing item only ("total fall enrollment", "community colleges", "University of Missouri"). The app shows the
+        shortlist again with what it found first. Before declining for want of an item.
+- say: at most two plain sentences, for answer_about and for a decline (why, and what can be shown instead);
+  otherwise empty. A statement about what IPEDS does or does not collect needs the O, C or D tag it comes from
+  in say_from.
 - Operations: {operations}
 - measures: pick the measure that matches. For a multi-row measure, name a category row (R tag listed for that
   measure) only when the user asks for one, such as transfer-in students; otherwise leave `row` empty and the app
@@ -66,53 +64,80 @@ Rules:
 - TERMS: a term lists its readings, each with a T tag. If the user said which reading they mean, put its tag in `readings`.
   If the user named a specific reading (such as the overall 150% rate), always give its T tag.
   If the term says "always ask" and the user did not say, return options, one per reading.
-  Otherwise use the reading marked default.
-- schools: write each name as the user wrote it, with its S tag if the shortlist clearly has that school,
-  or "" if it does not or several schools could be meant. A nickname or short name that means one school (UConn,
-  UMich, Mizzou, Purdue, Northeastern) is that school: give its tag. Only for a name several schools share (such as
-  "BU" or "U of M") or a name no listed school has (such as "RTI"), give "", never another school's tag; the app
-  then offers the nearest names. This holds in a decline too.
-- groups: G tags. A school must be in every group named.
+  Otherwise use the reading marked default. A question naming one measure of a reading ("bachelor's degrees") gives
+  that measure only, with no T tag: a T tag brings in all of its reading's measures.
+- schools: each name as written, with its S tag if the shortlist clearly has that school. A short name that means
+  one school (UConn, UMich, Purdue, Northeastern) is that school. A name several schools share ("BU", "U of M") or no
+  listed school has ("RTI"): "", never another school's tag; the app offers the nearest names. In a decline too.
+  A UNITID the user types (a six-digit number): the number as the name, tag "".
+- groups: G tags.
 - A question naming its own schools or group replaces the previous ones, unless the user says to add them.
 - plus_schools: schools added to a group's list ("the Ivies plus MIT and Stanford"): the group in groups, the added
   schools' S tags in plus_schools.
-- Schools named in an earlier turn ("the same institutions", "the example set"): see SCHOOLS NAMED
-  EARLIER; use their tags.
-- Figures over years that names no figure at all ("show a 10-year trend"): kind request, measures empty, with the years.
-- several: when one message asks two things ("which years do you have... and compare the latest year"), give kind
-  several, one complete request each, in order.
-- "its peers" or "peer institutions": set peers_of to the school's S tag.
-- conditions: comparison is one of {comparisons}; value is a number or a category code, written as text.
+- Figures over years that name no figure ("show a 10-year trend"): the figure from the CONVERSATION if it has one;
+  otherwise kind request, measures empty, with the years.
+- schools_shown: each ("by school", "do not combine"), total ("combined", "all together"), average ("average",
+  "mean per school"); empty if the user does not say.
+- years_shown: each ("every year", "a trend", "how has it changed since 2015"), sum ("add them up"), average ("yearly
+  average"), change ("how much did it change", "the change between 2015 and 2024"), one; empty if the user does not say.
+- several: one message asking two things ("which years do you have... and compare the latest year"): one complete
+  request each, in order.
+- "its peers" or "peer institutions": set peers_of to the school's S tag, with operation school_vs_group.
+- conditions: value is a number or a category code, written as text.
 - year: copy the year as the user stated it, or leave it empty. Set kind only if the user said (fall, fiscal year, ...).
   For "the latest" or "the most recent year", leave stated empty and set kind to latest.
   span says whether the question is about one year or a period:
     one year: a single year, however written ("2023", "2022-23", "fall 2024", "the 2016 entering cohort"), or none;
-    from a year on: "since 2015", "from 2018 on" (start);
+    from a year on: "since 2015", "from 2018 on" (start). "How has it changed since 2015" is every year from 2015 on
+      (years_shown each), never only the first and last year;
     a range of years: "2015 through 2024", "between 2016 and 2020", "2014-15 to 2023-24" (start and end);
     the last N years: "the last five years", "a 10-year trend" (last);
     the change between two years: "how did it change from 2015 to 2024" (start and end).
     A trend or change with no years named ("how has it changed", "over time"): a range of years, start 0 and end 0.
-  start and end are calendar years exactly as the user named them, never shifted for a measure that is reported a
-  year behind: the app handles that. Example: "2023-24" means start 2023 and end 2024, for every measure; for one year, start
-  is that year, or 0 if no year was named; a year written as two ("2022-23") gives start 2022 and end 2023. Write 0 for any of start, end and last the span does not use.
+  start and end are calendar years as the user named them, never shifted for a measure reported a year behind:
+  "2023-24" is start 2023 and end 2024 for every measure. For one year, start is that year (0 if none was named).
   For a ranking or a list over a period, the figure is the change between the first and last year, and a condition
   ("lost enrollment", "grew by more than 1,000") applies to that change. For a group over time, membership is "each year" unless the user asks
   for today's schools only ("today").
 - define and data_exists: put the matching measures in measures, or the outside-IPEDS topic (O tag) in outside.
   A question about which years are held ("which years do you have for net price?") is data_exists, with its schools
   or group if it names them.
-- C (explanation) and D (glossary) tags are only for define, when the user asks what a word or idea means
-  ("what is an adjusted cohort?"). Never use them, or define, for a question that asks for figures
-  ("retention rate at Yale" is a data question). For define, put in explain the C and D tags that explain the word
-  asked about, and the matching measures in measures if the word is a measure. Only if no C, D or M tag explains it,
-  write a short general explanation (at most three sentences) in general: no numbers, and never say whether IPEDS
-  collects something. Otherwise general is "".
-  For a broad topic ("admissions", "finance", "faculty"), list every shortlist measure that belongs to it, up to 15.
+- C (explanation) and D (glossary) tags only for define, when the user asks what a word means ("what is an adjusted
+  cohort?"). For define: the C and D tags in
+  explain, and the measure in measures if the word is one. Only if no C, D or M tag explains it, a short general
+  explanation (at most three sentences) in general: no numbers, nothing about whether IPEDS collects it.
+  For a broad topic ("admissions", "finance", "faculty"), list every shortlist measure that belongs to it.
   Only if no listed measure belongs to the topic, put the user's topic in plain words in topic.
 """
 
 
-def render(short, previous, pending, question, declined=None, searches=None, searches_left=0, earlier=()):
+TURNS_SHOWN = 5                                         # earlier turns shown in full (owner decision 9.1)
+SAID = {"answer": "answered", "clarify": "asked", "picker": "asked which school", "decline": "declined",
+        "many": "answered in parts", "about": "explained", "failure": "could not read it", "wrong_reading": "could not read it"}
+
+
+def conversation(turns, offers, tags):
+    """The conversation so far: older turns one line each, the last TURNS_SHOWN in full (the question, the complete
+    request in this question's tags, what the app did), then the offers open, numbered."""
+    older, recent = turns[:-TURNS_SHOWN], turns[-TURNS_SHOWN:]
+    lines = []
+    if older:
+        lines += ["EARLIER TURNS (oldest first):"] + [f"  {t['question']} -> {SAID.get(t['kind'], t['kind'])}" for t in older]
+    if recent:
+        lines.append("CONVERSATION (oldest first; each REQUEST is complete):")
+        for t in recent:
+            lines += [f"  USER: {t['question']}",
+                      "  REQUEST: " + (json.dumps(to_wire(t["request"], tags)) if t.get("request") else "none"),
+                      f"  APP {SAID.get(t['kind'], t['kind'])}: {t['text']}"]
+            back = {key: tag for tag, (kind, key) in tags.items() if kind == "schools"}
+            listed = [f"{back[u]} {n}" for u, n in t.get("listed") or [] if u in back]
+            if listed:                                  # the schools the answer listed (P3), as tags
+                lines.append("  LISTED: " + "; ".join(listed))
+    lines.append("OFFERS OPEN: " + ("; ".join(f"{i}: {o['label']}" for i, o in enumerate(offers)) if offers else "none"))
+    return lines
+
+
+def render(short, question, searches=None, searches_left=0, turns=(), offers=()):
     """The shortlist and conversation as plain text for the model, in tags. Returns (text, words per part)."""
     parts = {}
     def section(name, lines):
@@ -154,20 +179,11 @@ def render(short, previous, pending, question, declined=None, searches=None, sea
     section("explain", ["Explanations, for define only (tag | concept or glossary term | start of the text):"] +
             [f"  {c['tag']} | {c['concept']} | {c['explanation'][:100]}" for c in short.get("concepts", [])] +
             [f"  {g['tag']} | {g['term']} | {g['definition'][:100]}" for g in short.get("glossary", [])])
-    convo = ["PREVIOUS REQUEST" + (f" (the app declined it: {declined})" if declined else "") + ": " +
-             (json.dumps(to_wire(previous, short["tags"])) if previous else "none")]
-    back = {key: t for t, (kind, key) in short["tags"].items() if kind == "schools"}
-    named = list(dict.fromkeys(s["id"] for r in reversed(list(earlier)) for s in r["schools"] + [
-        dict(id=u) for u in r.get("plus_schools") or []] if s.get("id") in back))      # newest first
-    if named:
-        names = {s["id"]: s["name"] for s in short["schools"]}
-        convo.append("SCHOOLS NAMED EARLIER: " + "; ".join(f"{back[u]} {names.get(u, u)}" for u in named))
+    convo = conversation(list(turns), list(offers), short["tags"])
     for s in searches or []:
         convo.append(f"YOUR SEARCH: {s['words']!r} found " + (", ".join(f"{len(v)} {k}" for k, v in s["added"].items())
                                                                   or "nothing new") + " (listed first above)")
     convo.append(f"SEARCHES LEFT: {searches_left}")
-    if pending:
-        convo += ["PENDING OPTIONS:"] + [f"  {i}: {o['label']}" for i, o in enumerate(pending)]
     section("conversation", convo)
     section("question", ["QUESTION: " + question])
     order = ["measures", "terms", "schools", "groups", "rows", "sets", "outside", "explain", "conversation", "question"]
@@ -179,7 +195,7 @@ def check(reply):
     """The parts a reply of each kind must carry. Returns a problem, or None."""
     if reply["kind"] == "search" and not reply.get("search_words"):
         return "a reply of kind search came without search words"
-    needs = {"request": "request", "edit": "edit", "decline": "decline"}
+    needs = {"request": "request", "decline": "decline"}
     if reply["kind"] in needs and not reply.get(needs[reply["kind"]]):
         return f"a reply of kind {reply['kind']} came without its {needs[reply['kind']]}"
     if reply["kind"] == "options" and len(reply.get("options") or []) < 2:
@@ -240,8 +256,7 @@ def call_api(system, user, model, schema):
                   "cache_write_tokens": u.cache_creation_input_tokens or 0, "cache_read_tokens": u.cache_read_input_tokens or 0}
 
 
-def interpret(question, short, previous=None, pending=None, call=None, model=None, declined=None, search=None,
-              earlier=()):
+def interpret(question, short, call=None, model=None, search=None, turns=(), offers=()):
     """Returns (reply, meta). On two failed attempts the reply is None and meta["error"] says why.
 
     `search` (words -> (shortlist, added)) is the app's own search. When the model replies with kind "search", the
@@ -258,7 +273,7 @@ def interpret(question, short, previous=None, pending=None, call=None, model=Non
     start = time.time()
     while True:
         left = MAX_SEARCHES - len(meta["searches"]) if search else 0
-        user, parts = render(short, previous, pending, question, declined, meta["searches"], left, earlier)
+        user, parts = render(short, question, meta["searches"], left, turns, offers)
         meta.update(prompt_words=len((system + user).split()), system=system, user=user,
                     prompt_parts=dict(instructions=len(system.split()), **parts, schema_characters=len(json.dumps(schema))))
         reply = one_call(system, user, model, schema, short, call, meta)

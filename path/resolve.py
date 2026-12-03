@@ -17,7 +17,7 @@ import re
 
 from path import shortlist as sl
 from path import trend
-from path.request import apply_edit, by_year, fill_years, is_trend, used_ids
+from path.request import by_year, fill_years, is_trend, used_ids
 
 CLOSEST_MATCHES = 3                 # how many of the best shortlisted measures a "not found" answer names
 
@@ -200,8 +200,19 @@ def model_decline(reply, short, d):
     return out
 
 
+def open_offers(state):
+    """Every offer the last turn made, numbered in this order for the model and for "yes" or "the second one"
+    (change A): the options of a clarifying question, the buttons under an answer, and a decline's "instead"."""
+    out = [dict(label=o["label"], request=o["request"]) for o in state.get("pending") or []]
+    out += [dict(label=o["label"], request=o["request"]) for o in state.get("offers") or []]
+    closest = (state.get("last_decline") or {}).get("closest") or {}
+    if closest.get("request"):
+        out.append(dict(label=closest.get("text") or "", request=closest["request"]))
+    return out
+
+
 def resolve(reply, short, state, db, db_path):
-    """`state` holds the conversation: "history" (earlier requests, oldest first) and "pending" (options shown)."""
+    """`state` holds the conversation: "history" (earlier requests, oldest first), the offers open, and "turns"."""
     d = Dictionary(db, db_path)
     if reply is None:
         return outcome("failure", message=say(d, "could not read"))
@@ -213,43 +224,36 @@ def resolve(reply, short, state, db, db_path):
         bad = off_shortlist(reply["request"], short) if reply.get("request") else None
         if bad:
             return outcome("wrong_reading", message=say(d, "could not read"), detail=bad)
+        missing = (reply.get("decline") or {}).get("missing")
+        if reply.get("request") and missing in ("not a data question", "other") and no_figure(reply["request"], d):
+            return no_measure(reply["request"], d)      # "tell me about Stanford": ask which figure (P3)
         return model_decline(reply, short, d)
     if kind == "several":                               # two or three requests in one message, answered together
         bad = next((b for b in (off_shortlist(r, short) for r in reply["several"]) if b), None)
         if bad:
             return outcome("wrong_reading", message=say(d, "could not read"), detail=bad)
         return outcome("many", outcomes=[resolve_request(r, d, short, new_question=True) for r in reply["several"]])
-    if kind == "about_decline":                         # "why not?", "where can I find that?", "what can you show instead?"
-        return about_decline(reply, state, d)
-    if kind == "choose":
-        pending = state.get("pending") or []
-        picked = [pending[i]["request"] for i in reply["chosen"] if 0 <= i < len(pending)]
-        if not picked:                                  # "both", "the second" with no options open: ask what is meant
+    if kind == "answer_about":                          # "is that a total?", "why not?", "where can I find that?" (change B)
+        return answer_about(state, d)
+    if kind == "choose":                                # "yes", "the second one": exactly the request that was offered
+        offers = open_offers(state)
+        picked = [offers[i]["request"] for i in reply["chosen"] if 0 <= i < len(offers)]
+        if not picked:                                  # "both", "the second" with no offer open: ask what is meant
             return outcome("clarify", question=say(d, "what do you mean"), options=[])
-        results = [resolve_request(r, d, None) for r in picked]       # options were checked when they were shown
+        results = [resolve_request(r, d, None) for r in picked]       # offers were checked when they were made
         return results[0] if len(results) == 1 else outcome("many", outcomes=results)
     if kind == "options":
         good = [o for o in reply["options"] if not off_shortlist(o["request"], short)]
         if not good:
             return outcome("wrong_reading", message=say(d, "could not read"), detail=off_shortlist(reply["options"][0]["request"], short))
         return outcome("clarify", question="Which did you mean?", options=with_default(good, d))
-    request = reply["request"]
-    if kind == "edit" and state.get("pending"):        # a change made while options are open applies to every option
-        options = []
-        for o in state["pending"]:
-            changed = apply_edit(o["request"], reply["edit"], [o["request"]])
-            year = changed["year"]["stated"] if changed["year"] != o["request"]["year"] else None
-            options.append(dict(label=o["label"] + (f" ({year})" if year else ""), request=changed))
-        return outcome("clarify", question=say(d, "which did you mean"), options=options)
-    if kind == "edit":
-        history = state.get("history") or []
-        if not history:
-            return outcome("wrong_reading", message=say(d, "nothing to change"), detail="edit")
-        request = apply_edit(history[-1], reply["edit"], history)    # the shortlist carries the previous request's items
-    if not request["measures"] and is_trend(request["year"]):
-        return no_measure(request, history, d, short)   # a trend that names no figure
-    out = resolve_request(request, d, short, new_question=kind == "request",
-                          earlier=history[-5:] if kind == "edit" else ())
+    request = reply["request"]                         # change A: always the complete request, never an edit
+    if (not has_figure(request, d) and is_trend(request["year"])) or no_figure(request, d):
+        return no_measure(request, d)                   # no figure at all: ask which
+    out = resolve_request(request, d, short, new_question=kind == "request")
+    if out["kind"] == "ready":
+        memory = state.get("memory") or []
+        keep_scope(request, out["plan"], (memory[-1].get("request") if memory else None), d)
     if out["kind"] == "clarify" and "request" not in out:
         out["request"] = request                        # kept as the previous request while the question is open
     return out
@@ -290,20 +294,10 @@ def with_default(options, d):
     return out
 
 
-def no_measure(request, history, d, short):
-    """Owner decision 2026-11-25: a trend that names no figure uses the previous request's figure, schools and group,
-    with the new years; with no previous figure, the app asks which, offering the figures in terms.csv
-    `figures to offer`."""
-    previous = next((r for r in reversed(history) if r["measures"]), None)
-    if previous:
-        r = copy.deepcopy(previous)
-        r["year"] = request["year"]
-        for part in ("schools", "groups", "plus_schools", "peers_of"):
-            if request.get(part):
-                r[part] = copy.deepcopy(request[part])
-        if r["operation"] not in trend.OPERATIONS:
-            r["operation"] = "schools" if r["schools"] and not r["groups"] else "group"
-        return resolve_request(r, d, short, earlier=history[-5:])
+def no_measure(request, d):
+    """Owner decision 2026-11-25: a trend that names no figure, with none in the conversation, asks which, offering the
+    figures in terms.csv `figures to offer`. (With a figure in the conversation the model now writes it into the
+    complete request itself: change A.)"""
     op = request["operation"] if request["operation"] in trend.OPERATIONS else \
         ("schools" if request["schools"] and not request["groups"] else "group")
     options = []
@@ -316,23 +310,70 @@ def no_measure(request, history, d, short):
     return outcome("clarify", question=say(d, "which figure"), options=options, request=request)
 
 
-def about_decline(reply, state, d):
-    """A question about the last decline, answered from what was stored with it."""
+def answer_about(state, d):
+    """Change B: a question about the last answer or decline. The model's own short reply (`say`) is checked and shown
+    by answer.py; this is what the page shows when it is dropped: the last decline's message, or what the last answer
+    showed ("Interpreted as")."""
     last = state.get("last_decline")
-    about = (reply.get("decline") or {}).get("about") or "why"
-    if not last:
-        return outcome("about", message=say(d, "why none"))
-    if about == "where":
-        return outcome("about", message=say(d, "not collected source", pointer=last["pointer"]) if last.get("pointer")
-                       else say(d, "where none"))
-    if about == "instead":
-        closest = last.get("closest") or {}
-        if closest.get("request"):
-            return dict(resolve_request(closest["request"], d, None), instead=say(d, "instead", closest=closest["text"]))
-        if closest.get("matches"):
-            return outcome("about", message=say(d, "closest matches", matches=closest["matches"]))
-        return outcome("about", message=say(d, "instead none"))
-    return outcome("about", message=last["message"])
+    if last:
+        return outcome("about", message=last["message"])
+    memory = state.get("memory") or []
+    if memory and memory[-1].get("text"):
+        return outcome("about", message=say(d, "about fallback", text=memory[-1]["text"]))
+    return outcome("about", message=say(d, "why none"))
+
+
+TOPIC_MEASURES = 15                                     # measures listed for a broad topic (define, data_exists)
+
+
+def typed_unitid(name, d):
+    """A school name that is a UNITID in the directory (the user typed "151786"): that school (owner decision
+    2026-12-02)."""
+    name = (name or "").strip()
+    return int(name) if name.isdigit() and d.one("SELECT 1 FROM directory WHERE UNITID = ?", int(name)) else None
+
+
+SCOPE_OPERATIONS = ("schools", "group", "school_vs_group")
+
+
+def keep_scope(request, plan, previous, d):
+    """Owner decision 2026-12-02 (no merging): when a follow-up's request drops schools of the last request, or all of
+    its groups, on a related question (a school, group or figure in common), the model's reading stands and the app
+    offers to put them back ("Keep Front Range Community College in the comparison"). A group the follow-up replaced
+    with another is not offered: groups narrow each other, so adding it back would undo the change."""
+    if not previous or not (previous.get("schools") or previous.get("groups")):
+        return
+    have = {s["id"] for s in request["schools"] + plan["request"]["schools"] if s.get("id")} | \
+        set(request.get("plus_schools") or [])
+    before = [s for s in previous.get("schools") or [] if s.get("id")]
+    gone = [s for s in before if s["id"] not in have]
+    groups = [] if request["groups"] else list(previous.get("groups") or [])
+    shared = (have & {s["id"] for s in before}) or (set(request["groups"]) & set(previous.get("groups") or [])) or \
+        ({m["id"] for m in request["measures"]} & {m["id"] for m in previous.get("measures") or []})
+    ops = (request["operation"], previous.get("operation"))
+    if not (gone or groups) or not shared or not (set(ops) <= set(SCOPE_OPERATIONS) or ops[0] == ops[1]):
+        return
+    back = copy.deepcopy(request)
+    back["schools"] += [dict(name=s["name"], id=s["id"]) for s in gone]
+    back["groups"] += groups
+    if set(ops) <= set(SCOPE_OPERATIONS):
+        back["operation"] = "school_vs_group" if back["schools"] and back["groups"] else \
+            "schools" if back["schools"] else "group"
+    names = [d.name(s["id"]) for s in gone] + groups
+    plan.setdefault("offers", []).append(dict(label=say(d, "keep in comparison", names=" and ".join(names)), request=back))
+
+
+def has_figure(request, d):
+    """A measure, or a reading that names measures (its T tag brings them in: fill_reading) (P4)."""
+    return bool(request["measures"]) or any(x[1] == "measure" and x[2] for r in request["readings"]
+                                            for x in term_readings(d, r["term"]) if x[0] == r["reading"])
+
+
+def no_figure(request, d):
+    """A school or group named with no figure at all ("tell me about Stanford"): the app asks which figure (P3)."""
+    return not has_figure(request, d) and (request["schools"] or request["groups"]) and \
+        all(s["id"] for s in request["schools"]) and \
+        request["operation"] not in ("define", "data_exists", "count_schools", "list")   # an unclear school: the picker
 
 
 def off_shortlist(request, short, earlier=()):
@@ -356,12 +397,16 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
     if request.get("plus_schools") and (not request["groups"] or (request["operation"] == "schools" and not request["schools"])):
         return add_to_which(request, d, short)          # nothing to add the schools to (owner decision 2026-11-26)
     request = shared_abbreviations(request, d)
+    request, main_campuses = main_campus(request, d)   # a multi-campus name: its main campus (owner decision 9.11)
     direct = {tuple(sl.words(n)): int(u) for n, u in d.q("SELECT nickname, unitid FROM dict_school_nicknames WHERE kind = 'direct'")}
-    if any(s["id"] is None and tuple(sl.words(s["name"])) in direct for s in request["schools"]):
-        request = copy.deepcopy(request)                # a nickname that means one school resolves without asking
-        for s in request["schools"]:
-            if s["id"] is None and tuple(sl.words(s["name"])) in direct:
-                s["id"] = direct[tuple(sl.words(s["name"]))]
+    known = lambda s: direct.get(tuple(sl.words(s["name"]))) or typed_unitid(s["name"], d)
+    if any((s["id"] is None and known(s)) or typed_unitid(s["name"], d) for s in request["schools"]):
+        request = copy.deepcopy(request)                # a nickname that means one school, or a UNITID the user typed,
+        for s in request["schools"]:                    # resolves without asking; a typed UNITID wins over any tag
+            if typed_unitid(s["name"], d):              # (prompt audit 2026-12-02: a rule moved out of the prompt)
+                s["id"] = typed_unitid(s["name"], d)
+            elif s["id"] is None and known(s):
+                s["id"] = known(s)
     for i, s in enumerate(request["schools"]):
         if s["id"] is None:
             return outcome("picker", name=s["name"], index=i, request=request, candidates=picker_names(s["name"], d))
@@ -369,10 +414,21 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
     if ask:
         return ask
     request = copy.deepcopy(request)
+    if request["operation"] in ("define", "data_exists"):   # a broad topic lists at most this many measures (prompt
+        request["measures"] = request["measures"][:TOPIC_MEASURES]   # audit 2026-12-02: a rule moved out of the prompt)
+    years_shown(request)
     op = request["operation"]
     plan = dict(operation=op, request=request, measures=[], schools=[dict(id=s["id"], name=d.name(s["id"])) for s in request["schools"]],
                 members=None, scope=None, conditions=[], breakdown=None, split=None, sort=None, guard=None,
                 statements=[], caveats=[], word_notes=[], topic=None, small_cohort=None)
+    for name, unitid in main_campuses:                  # said in "Interpreted as", the other campuses offered
+        plan["statements"].append(say(d, "main campus", name=name, school=d.name(unitid)))
+        for c in other_campuses(name, unitid, d)[:SCHOOL_OPTIONS]:
+            other = copy.deepcopy(request)
+            for s in other["schools"]:
+                if s["id"] == unitid:
+                    s.update(id=c["id"], name=c["name"])
+            plan.setdefault("offers", []).append(dict(label=c["name"], request=other))
     if op in ("define", "data_exists"):
         return topic_plan(plan, request, d, short)
     stop = apply_readings(request, d, plan)              # 1 and 2: stated values, then chosen readings
@@ -461,6 +517,11 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
     covered = plan["members"] if plan["members"] is not None else {s["id"] for s in plan["schools"]}
     for m in plan["measures"] + [c["measure"] for c in plan["conditions"]]:
         m["period"] = cohort_period(m, covered, d) or m["period"]
+    as_written = {k: copy.deepcopy(request[k]) for k in ("operation", "groups", "schools")}
+    system_parent(request, plan, d)                    # a system that reports through one record (bug f29, f30)
+    stop = schools_shown(request, plan, d)             # each school, the total, or the mean per school (Part A)
+    if stop:
+        return stop
     op = request["operation"]                          # a chosen reading may have changed it (split by level)
     if not plan["measures"] and op not in ("count_schools", "list"):
         return decline(d, "no measure", request)
@@ -479,6 +540,15 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
         stop = group_method(plan, d)
         if stop:
             return stop
+        if plan.get("combine") == "average":            # the mean per school for counts and dollars; rates stay pooled
+            for m in plan["measures"]:
+                if m.get("method") == "sum":
+                    m["method"] = "mean"
+            methods = {m.get("method") for m in plan["measures"]}
+            if "mean" in methods:
+                plan["statements"].append(say(d, "group mean"))
+            if "rate" in methods:
+                plan["statements"].append(say(d, "group mean rates"))
     elif op in ("schools", "rank", "list") and any(m.get("form") for m in plan["measures"]) and \
             (op != "schools" or len(plan["schools"]) > 1):   # schools compared on finance lines: the forms differ
         said = d.setting("different reporting forms")[1]
@@ -501,10 +571,122 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
             return stop
     outside = d.one("SELECT what_to_say, pointer FROM dict_outside_ipeds WHERE topic=?", request["topic"]) \
         if request.get("topic") else None
+    if plan.get("shown_changed"):                       # the conversation keeps the request as the model wrote it,
+        request = dict(request, **as_written)           # so the next turn can copy it (change A)
     if outside:                                         # a part of the question IPEDS lacks, named beside the answer
         plan["statements"].append(say(d, "not collected partly", say=outside[0]) +
                                   (" " + say(d, "not collected source", pointer=outside[1]) if outside[1] else ""))
     return outcome("ready", plan=plan, request=request)
+
+
+def other_campuses(name, unitid, d):
+    """The campuses offered beside a main campus: schools whose name begins with the main campus's own name before
+    its campus part ("Rutgers University" for Rutgers University-New Brunswick), else the school search's names."""
+    base = d.name(unitid).split("-")[0].strip()
+    same = [dict(id=u, name=n) for u, n in d.q("SELECT UNITID, INSTNM FROM directory WHERE year = ? AND INSTNM LIKE ? AND UNITID <> ? "
+                                                "ORDER BY INSTNM", d.year, base + "%", unitid)]
+    return same or [c for c in picker_names(name, d) if c["id"] != unitid]
+
+
+def main_campus(request, d):
+    """A school written as a name that several campuses share ("Ohio State", "Rutgers"): its main campus, from
+    school_nicknames.csv kind `main campus` (owner decision 2026-12-02, 9.11). Returns the request, with the main
+    campus filled in where the model left the school open, and the (name, unitid) pairs read that way."""
+    main = {tuple(sl.words(n)): int(u) for n, u in d.q("SELECT nickname, unitid FROM dict_school_nicknames WHERE kind = 'main campus'")}
+    read, out = [], request
+    for i, s in enumerate(request["schools"]):
+        u = main.get(tuple(sl.words(s["name"] or "")))
+        if u and s["id"] in (None, u):
+            if s["id"] is None:
+                out = copy.deepcopy(out) if out is request else out
+                out["schools"][i]["id"] = u
+            read.append((s["name"], u))
+    return out, read
+
+
+def years_shown(request):
+    """Part A (owner decision 2026-12-02): `years_shown` decides whether a period is shown year by year, summed,
+    averaged, or as the change between its first and last year (the difference and the percent change)."""
+    shown, year = request.get("years_shown"), request["year"]
+    if shown == "change" and is_trend(year):
+        year["change"] = True
+    elif shown in ("each", "sum", "average"):
+        year["change"] = False
+
+
+def system_parent(request, plan, d):
+    """A group whose every school is one parent record or reports through it (FLAGS, the measure's own parent/child
+    columns) is answered for that record, named, instead of as a group sum that leaves out the parent (an administrative
+    office is outside the national universe) or counts each campus as missing (bug f29, f30, 2026-12-02)."""
+    if request["operation"] != "group" or len(request["groups"]) != 1 or plan["schools"] or not plan["measures"]:
+        return
+    flags = {tuple(m["parent_child"]) if m.get("parent_child") else None for m in plan["measures"]}
+    if len(flags) != 1 or None in flags:
+        return
+    flag, parent_column = next(iter(flags))
+    members = {u for (u,) in d.q("SELECT unitid FROM group_membership WHERE group_name = ? AND year = ?", request["groups"][0], d.year)}
+    if len(members) < 2:
+        return
+    rows = d.q(f'SELECT UNITID, "{flag}", "{parent_column}" FROM FLAGS WHERE year = ? AND UNITID IN ({",".join("?" * len(members))})',
+               d.year, *members)
+    parents = {p for _, f, p in rows if f in (1, 2, 3, 6)}
+    if len(rows) != len(members) or len(parents) != 1 or any(f not in (1, 2, 3, 6) for _, f, _ in rows):
+        return
+    parent = parents.pop()
+    group = request["groups"][0]
+    request["groups"], request["schools"] = [], [dict(name=d.name(parent), id=parent)]
+    request["operation"] = plan["operation"] = "schools"
+    plan["shown_changed"] = True
+    plan["schools"], plan["members"], plan["scope"] = [dict(id=parent, name=d.name(parent))], None, None
+    plan["statements"].append(say(d, "system parent", group=group, school=d.name(parent)))
+
+
+def setting_number(d, term):
+    found = re.findall(r"\d+", d.setting(term)[0] or "")
+    return int(found[0]) if found else 0
+
+
+def schools_shown(request, plan, d):
+    """Part A (owner decision 2026-12-02): each school, the total, or the mean per school (rates stay pooled from
+    summed counts). With nothing said, a small group over several years is shown school by school (convention 3,
+    terms.csv `schools shown each by default`). Returns a decline, or None; changes the operation where needed."""
+    shown, op, year = request.get("schools_shown"), request["operation"], request["year"]
+    several = is_trend(year) and request.get("years_shown") != "one" and not year.get("change")
+    group = plan["members"] is not None and plan.get("peer_members") is None
+    name = plan["scope"] or " and ".join(request["groups"]) or "the group"
+    if not shown and several and group and op in ("group", "rank", "list") and             0 < len(plan["members"]) <= setting_number(d, "schools shown each by default"):
+        shown = "each"
+        plan["statements"].append(d.setting("schools shown each by default")[1])
+    if shown == "each" and group and op in ("group", "rank", "list") and (several or op == "group"):
+        limit = setting_number(d, "schools shown at most")
+        members = plan["members"] | {s["id"] for s in plan["schools"]}
+        if len(members) > limit:                        # more than a chart can show (owner decision 2026-12-02)
+            if not several:
+                request["operation"] = plan["operation"] = "rank"   # one year, a big group: the ranking shows each
+                plan["shown_changed"] = True
+                return None
+            plan["no_chart"] = True                     # the school-by-year table, no chart, the total offered
+            plan["statements"].append(say(d, "too many schools", group=name, n=len(members), limit=limit))
+            plan.setdefault("offers", []).append(dict(label=say(d, "total offer", group=name),
+                                                      request=without(request, schools_shown="total")))
+        named = {s["id"] for s in plan["schools"]}
+        plan["schools"] += sorted((dict(id=u, name=d.name(u)) for u in members - named), key=lambda s: s["name"] or "")
+        request["operation"] = plan["operation"] = "schools"
+        plan["shown_changed"] = True
+        plan["statements"].append(say(d, "each school of group", group=name, n=len(members), year=trend.label(d.year)))
+    elif shown in ("total", "average") and op in ("schools", "rank", "list") and (group or len(plan["schools"]) > 1):
+        if not group:                                   # the named schools taken together
+            plan["members"] = {s["id"] for s in plan["schools"]}
+            names = " and ".join(s["name"] for s in plan["schools"])
+            plan["scope"] = say(d, "named schools label", n=len(plan["schools"]))
+            plan["statements"].append(say(d, "named schools total", schools=names,
+                                          how="the mean per school" if shown == "average" else "their total"))
+        plan["schools"] = []
+        request["operation"] = plan["operation"] = "group"
+        plan["shown_changed"] = True
+    if shown == "average" and request["operation"] in ("group", "split"):
+        plan["combine"] = "average"                     # the methods and their statements follow group_method
+    return None
 
 
 SCHOOL_OPTIONS = 3
@@ -768,7 +950,7 @@ def topic_plan(plan, request, d, short=None):
         figures = without(request, operation="schools" if request["schools"] and not request["groups"] else "rank",
                           measures=ready, topic=None)  # the figures asked for beside the years: offered, not shown unasked
         who = ", ".join([s["name"] for s in request["schools"]] + request["groups"])
-        plan["offers"] = [dict(label=say(d, "years held offer", what=found[0]["name"], who=who), request=figures)]
+        plan.setdefault("offers", []).append(dict(label=say(d, "years held offer", what=found[0]["name"], who=who), request=figures))
     return outcome("ready", plan=plan, request=request)
 
 
@@ -1170,7 +1352,9 @@ def measure(m, d, year, trend=False):
     if year and year.get("stated") and year.get("kind") != "latest" and not by_year(year):
         stated = set(re.findall(r"(?:19|20)\d\d", year["stated"]))
         shown = set(re.findall(r"(?:19|20)\d\d", info["period"] or "")) | {str(d.year)}
-        if not stated & shown:
+        if not stated:                                  # "last year", "recently": no year named, the latest is
+            pass                                        # shown and its period stated (bug f24, 2026-12-02)
+        elif not stated & shown:
             info["years"] = dict(held=False, missing=sorted(stated))
         elif not stated <= shown:
             info["years"] = dict(held=True, missing=sorted(stated - shown))
@@ -1241,6 +1425,13 @@ def group_method(plan, d):
                         out.append(dict(got["measure"], method="sum"))
                 if len(out) > 1 and forms_statement not in plan["statements"]:
                     plan["statements"].append(forms_statement)
+        elif plan.get("combine") == "average" or plan["operation"] == "school_vs_group":   # a ratio with no counts: the
+            # unweighted mean of the schools' percentages (owner decisions 2026-12-02: "average", and a school against a group)
+            m["method"] = "unweighted"                  # schools' percentages, the ranking offered (2026-12-02)
+            out.append(m)
+            plan.setdefault("offers", []).append(dict(label=say(d, "ranking offer"),
+                                                      request=without(plan["request"], operation="rank", sort=None,
+                                                                      schools_shown=None)))
         else:
             return decline(d, "calculation average", plan["request"], what=m["name"], unit=m["unit"] or "a value",
                            closest=dict(text="each school's figure, ranked",
@@ -1253,10 +1444,12 @@ def group_method(plan, d):
 
 def row_label(d, table, column, code):
     """A category row's label; a field of study (a row with a CIP level) also names its code: "Economics (CIP 45.06)"."""
-    row = d.one('SELECT label, level FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND UPPER("column")=UPPER(?) '
-                'AND code=?', table, column, code)
+    row = d.one('SELECT label, level, sum_of FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND '
+                'UPPER("column")=UPPER(?) AND code=?', table, column, code)
     if not row:
         return f"{column} {code}"
+    if row[1] == "subject":                             # a subject names each of its codes (owner decision 9.7)
+        return say(d, "field of study", label=row[0], code=" + ".join(x.strip() for x in row[2].split(",")))
     return say(d, "field of study", label=row[0], code=code) if row[1] in ("family", "series") else row[0]
 
 

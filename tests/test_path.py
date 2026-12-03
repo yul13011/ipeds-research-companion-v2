@@ -38,11 +38,6 @@ def reply_request(r):
     return dict(kind="request", request=r, edit=None, options=[], chosen=[], decline=None)
 
 
-def reply_edit(changes, values):
-    return dict(kind="edit", request=None, options=[], chosen=[], decline=None,
-                edit=dict(changes=[dict(field=f, action=a) for f, a in changes], values=values))
-
-
 def saved(call_reply):
     """A stand-in for the API call that returns a fixed reply."""
     return lambda system, user, model, schema=None: (json.dumps(call_reply), {"input_tokens": 1000, "output_tokens": 100})
@@ -59,31 +54,16 @@ class Request(unittest.TestCase):
     def setUp(self):
         self.base = req("schools", measures=[M("DRVGR.GBA6RTT")], schools=[S("RIT", 195003), S("WPI", 168421)])
 
-    def test_add_remove_replace(self):
-        added = rq.apply_edit(self.base, dict(changes=[dict(field="schools", action="add")],
-                                              values=req("schools", schools=[S("Drexel", 212054), S("RIT", 195003)])), [])
-        self.assertEqual([s["id"] for s in added["schools"]], [195003, 168421, 212054])      # no duplicate RIT
-        removed = rq.apply_edit(added, dict(changes=[dict(field="schools", action="remove")],
-                                            values=req("schools", schools=[S("WPI", 168421)])), [])
-        self.assertEqual([s["id"] for s in removed["schools"]], [195003, 212054])
-        swapped = rq.apply_edit(self.base, dict(changes=[dict(field="measures", action="replace")],
-                                                values=req("schools", measures=[M("DRVADM.DVADM01")])), [])
-        self.assertEqual(swapped["measures"], [M("DRVADM.DVADM01")])
-        self.assertEqual(swapped["schools"], self.base["schools"])                            # everything else kept
-
-    def test_any_field_can_change(self):
-        edit = dict(changes=[dict(field="operation", action="replace"), dict(field="groups", action="replace"),
-                             dict(field="sort", action="replace")],
-                    values=req("rank", groups=["State: Texas"], sort=dict(order="lowest", limit=5)))
-        new = rq.apply_edit(self.base, edit, [])
-        self.assertEqual((new["operation"], new["groups"], new["sort"]["order"]), ("rank", ["State: Texas"], "lowest"))
-        cleared = rq.apply_edit(new, dict(changes=[dict(field="sort", action="remove")], values=None), [])
-        self.assertIsNone(cleared["sort"])
-
-    def test_back_restores_the_request_before(self):
-        later = req("schools", measures=[M("DRVADM.DVADM01")])
-        self.assertEqual(rq.apply_edit(later, dict(changes=[dict(field="schools", action="back")], values=None),
-                                       [self.base, later]), self.base)
+    def test_a_follow_up_is_always_a_complete_request(self):
+        """Change A (owner decision 2026-12-02, 9.2): the reply format has no edit kind and no list of changes; the
+        model writes the whole request each turn, and code merges nothing."""
+        schema = rq.REPLY_SCHEMA["properties"]
+        self.assertNotIn("edit", schema["kind"]["enum"])
+        self.assertNotIn("changes", schema)
+        self.assertFalse(hasattr(rq, "apply_edit"))
+        request = schema["requests"]["items"]["properties"]
+        self.assertEqual(request["schools_shown"]["enum"], ["", "each", "total", "average"])
+        self.assertEqual(request["years_shown"]["enum"], ["", "one", "each", "sum", "average", "change"])
 
     TAGS = {"M1": ("measures", "DRVADM.DVADM01"), "M2": ("measures", "EFA.EFTOTLT"), "S1": ("schools", 130794),
             "G1": ("groups", "State: Ohio"), "R1": ("rows", ("EFA", "EFALEVEL", "2")), "B1": ("sets", ("By gender", "EFA")),
@@ -119,9 +99,6 @@ class Request(unittest.TestCase):
         reply = rq.from_wire(dict(kind="options", requests=[dict(wire, label="A"), dict(wire, label="B")], changes=[],
                                   chosen=[], decline=None), self.TAGS)
         self.assertEqual([o["label"] for o in reply["options"]], ["A", "B"])
-        reply = rq.from_wire(dict(kind="edit", requests=[wire], changes=[dict(field="schools", action="add")], chosen=[],
-                                  decline=None), self.TAGS)
-        self.assertEqual(reply["edit"]["values"], r)
 
     def test_request_shape_appears_once_in_the_reply_shape(self):
         self.assertEqual(json.dumps(rq.REPLY_SCHEMA).count('"peers_of": {'), 1)
@@ -410,20 +387,20 @@ class Path_(unittest.TestCase):
         self.assertTrue(page["message"].startswith("Yes."))                    # set up in part 5b2
 
     def test_edits_now_for_texas_rank_them_break_down(self):
+        """Change A: each follow-up is a complete request, run as written."""
         state = {}
         self.ask("Fall enrollment in Ohio", reply_request(req("group", measures=[M("DRVEF.ENRTOT")], groups=["State: Ohio"])), state)
-        page, _ = self.ask("now for Texas", reply_edit([("groups", "replace")], req("group", groups=["State: Texas"])), state)
+        page, _ = self.ask("now for Texas", reply_request(req("group", measures=[M("DRVEF.ENRTOT")], groups=["State: Texas"])), state)
         self.assertIn("Texas", page["interpreted"])
-        page, _ = self.ask("rank them", reply_edit([("operation", "replace")], req("rank")), state)
+        page, _ = self.ask("rank them", reply_request(req("rank", measures=[M("DRVEF.ENRTOT")], groups=["State: Texas"])), state)
         self.assertEqual(page["table"]["columns"][:2], ["Rank", "School"])
-        self.ask("Yale undergraduates", reply_request(req("schools", measures=[M("EFA.EFTOTLT", [("EFALEVEL", "2")])],
-                                                          schools=[S("Yale", 130794)])), state)
-        page, _ = self.ask("break that down by gender", reply_edit(
-            [("operation", "replace"), ("breakdown", "replace")], req("breakdown", breakdown=dict(set="By gender", fixed=[]))), state)
+        undergraduates = [M("EFA.EFTOTLT", [("EFALEVEL", "2")])]
+        self.ask("Yale undergraduates", reply_request(req("schools", measures=undergraduates, schools=[S("Yale", 130794)])), state)
+        page, _ = self.ask("break that down by gender", reply_request(req("breakdown", measures=undergraduates, schools=[S("Yale", 130794)],
+                                                                          breakdown=dict(set="By gender", fixed=[]))), state)
         rows = {r[0]: r[1] for r in page["table"]["rows"]}
         self.assertEqual(rows["Total"], "6,814")
 
-    # ---- change order after Stage 3
     def test_cohort_period_from_offsets(self):
         page, _ = self.saved_case("b_compare_grad")
         self.assertIn("students who entered in fall 2018, status as of August 31, 2024", page["interpreted"])
@@ -659,18 +636,15 @@ class ChangeOrder1121(unittest.TestCase):
         self.assertNotIn("excludes graduate assistants", page["interpreted"])
 
     def test_go_back_restores_the_whole_earlier_request(self):
+        """Change A: "go back" is the earlier complete request written again; its items stay on the shortlist."""
         state = {}
         q = "Compare net price for grant-aided students across the Ivy League"
-        self.ask(q, reply_request(req("rank", measures=self.NET, groups=["Ivy League"], readings=self.READ)), state)
-        narrow = dict(kind="edit", request=None, options=[], chosen=[], decline=None,
-                      edit=dict(changes=[dict(field="operation", action="replace"), dict(field="groups", action="remove"),
-                                         dict(field="schools", action="add")],
-                                values=dict(rq.empty("schools"), schools=[S("Yale", 130794), S("Harvard", 166027)])))
-        page = self.ask(q + " Just Yale and Harvard.", narrow, state)
+        eight = req("rank", measures=self.NET, groups=["Ivy League"], readings=self.READ)
+        self.ask(q, reply_request(eight), state)
+        narrow = req("schools", measures=self.NET, schools=[S("Yale", 130794), S("Harvard", 166027)], readings=self.READ)
+        page = self.ask(q + " Just Yale and Harvard.", reply_request(narrow), state)
         self.assertEqual(len(page["table"]["rows"]), 2)
-        back = dict(kind="edit", request=None, options=[], chosen=[], decline=None,
-                    edit=dict(changes=[dict(field="schools", action="back")], values=rq.empty("schools")))
-        page = self.ask(q + " Actually, go back to all eight.", back, state)
+        page = self.ask("Actually, go back to all eight.", reply_request(eight), state)
         self.assertEqual(page["table"]["columns"][0], "Rank")              # the operation comes back too
         self.assertEqual(len(page["table"]["rows"]), 8)
 
@@ -678,7 +652,7 @@ class ChangeOrder1121(unittest.TestCase):
         s = shortlist.shortlist("Yale fall undergraduate enrollment by race and ethnicity", DB)
         ug = next(m for m in s["measures"] if m["id"] == "DRVEF.EFUG")
         self.assertEqual(ug["detail_held"], "All students, Undergraduate total")
-        text, _ = interpret.render(s, None, None, "q")
+        text, _ = interpret.render(s, "q")
         self.assertIn("held at All students, Undergraduate total", text)
         self.assertIn("unless `row` names another", text)                   # column sets keep the measure's row
 
@@ -737,14 +711,18 @@ class ChangeOrder1121(unittest.TestCase):
         s = shortlist.shortlist("How many full-time and part-time instructional staff did Yale have in Fall 2024?", DB)
         staff = next(m for m in s["measures"] if m["id"] == "S_OC.HRTOTLT")
         self.assertEqual(staff["categories"][0]["column"].upper(), "STAFFCAT")
-        text, _ = interpret.render(s, None, None, "q")
+        text, _ = interpret.render(s, "q")
         self.assertIn("categories by STAFFCAT (default: Grand Total)", text)
 
 
-def reply_decline(missing, request=None, about=None):
-    return dict(kind="about_decline" if about else "decline", request=request, edit=None, options=[], chosen=[],
+def reply_decline(missing, request=None, about=None, say=None, say_from=()):
+    """A decline, or with `about` a question about the last answer (change B: kind answer_about, the reply in say)."""
+    if about:
+        return dict(kind="answer_about", request=None, edit=None, options=[], chosen=[], decline=None, say=say,
+                    say_from=list(say_from), say_unknown=[])
+    return dict(kind="decline", request=request, edit=None, options=[], chosen=[],
                 decline=dict(reason="model's own reason, for the log", wanted="", missing=missing,
-                             closest="model's own suggestion", about=about))
+                             closest="model's own suggestion"))
 
 
 DEGREES = [M(f"DRVC.{c}") for c in ("ASCDEG", "BASDEG", "MASDEG", "DOCDEGRS", "DOCDEGPP", "DOCDEGOT")]
@@ -808,41 +786,42 @@ class Stage50(unittest.TestCase):
     def test_decline_is_kept_and_a_follow_up_edits_it(self):
         state = {}
         q = "How many degrees did Marian University award over the last ten years?"
-        page = self.ask(q, reply_decline("years", req("schools", measures=DEGREES, schools=[S("Marian University", 151786)],
-                                                      readings=DEGREE_READING, year=dict(stated="last ten years", kind=None))), state)
+        marian = req("schools", measures=DEGREES, schools=[S("Marian University", 151786)], readings=DEGREE_READING,
+                     year=dict(stated="2005", kind=None))        # a year not held (a year in words is no longer checked: bug f24)
+        page = self.ask(q, reply_decline("years", marian), state)
         self.assertEqual(page["kind"], "decline")
         self.assertIn("degrees by level", page["message"])                 # not just "Associate's degree"
         self.assertNotIn("Associate's degree", page["message"])
-        edit = dict(kind="edit", request=None, options=[], chosen=[], decline=None,
-                    edit=dict(changes=[dict(field="year", action="replace")],
-                              values=dict(rq.empty("schools"), year=dict(stated="2023-24", kind=None))))
-        page = self.ask(q + " show 2023-24", edit, state)
+        page = self.ask(q + " show 2023-24", reply_request(dict(marian, year=dict(stated="2023-24", kind=None))), state)
         self.assertEqual(page["kind"], "answer")
         self.assertEqual(page["table"]["rows"][0][0], "Marian University")
 
     def test_why_where_and_instead(self):
+        """Change B: a question about the last decline is answered in the model's own words when they pass the check
+        (a claim about IPEDS names its dictionary row), and with the decline's message when they don't; "instead" is
+        the decline's offer, run as offered."""
         state = {}
-        page = self.ask("What's the ROI for Yale?", reply_decline("not in IPEDS", req(
-            "data_exists", topic="Earnings after graduation; return on investment; economic mobility")), state)
+        roi = "Earnings after graduation; return on investment; economic mobility"
+        page = self.ask("What's the ROI for Yale?", reply_decline("not in IPEDS", req("data_exists", topic=roi)), state)
         self.assertIn("IPEDS does not collect earnings", page["message"])
-        page = self.ask("What's the ROI for Yale? Where can I find that?", reply_decline("other", about="where"), state)
-        self.assertIn("College Scorecard", page["message"])
+        page = self.ask("Where can I find that?", reply_decline("other", about="where", say="The College Scorecard publishes "
+                        "earnings; IPEDS does not collect them.", say_from=[("outside", roi)]), state)
+        self.assertEqual(page["message"], "The College Scorecard publishes earnings; IPEDS does not collect them.")
+        page = self.ask("Why not?", reply_decline("other", about="why", say="IPEDS stopped collecting it."), state)
+        self.assertIn("IPEDS does not collect earnings", page["message"])   # no dictionary row named: the decline again
         state = {}
         self.ask("Graduation rate for Hispanic-serving institutions", reply_request(req(
             "group", measures=[M("DRVGR.GRRTTOT")], groups=["Hispanic-serving institutions (HSIs)"])), state)
-        page = self.ask("Graduation rate for Hispanic-serving institutions. Why not?", reply_decline("other", about="why"), state)
-        self.assertIn("IPEDS has no flag for this group", page["message"])
-        page = self.ask("Graduation rate for Hispanic-serving institutions. Where can I find that?",
-                        reply_decline("other", about="where"), state)
-        self.assertEqual(page["message"], "I don't have another source to point you to for this.")
+        page = self.ask("Why not?", reply_decline("other", about="why", say="Because 412 schools are missing."), state)
+        self.assertIn("IPEDS has no flag for this group", page["message"])    # a number not in the answer: dropped
         state = {}
         q = "Enrollment at Yale in 1990"
         page = self.ask(q, reply_request(req("schools", measures=[M("DRVEF.ENRTOT")], schools=[S("Yale", 130794)],
                                              year=dict(stated="1990", kind=None))), state)
         self.assertEqual(page["kind"], "decline")
-        page = self.ask(q + " What can you show me instead?", reply_decline("other", about="instead"), state)
-        self.assertEqual(page["kind"], "answer")                           # the years held, run
-        self.assertTrue(page["message"].startswith("Instead, I can show"))
+        page = self.ask("What can you show me instead?", dict(kind="choose", request=None, edit=None, options=[], chosen=[0],
+                                                              decline=None), state)
+        self.assertEqual(page["kind"], "answer")                           # the decline's offer, run
 
     def test_part_of_the_years_held_is_answered(self):
         page = self.ask("Yale admission rate in 2015 and 2024", reply_request(req(
@@ -856,17 +835,17 @@ class Stage50(unittest.TestCase):
         self.assertEqual(page["kind"], "answer")
         self.assertNotIn("isn't set up", page["interpreted"])                   # every measure is set up (part 5b2)
 
-    def test_an_edit_while_options_are_open_applies_to_every_option(self):
-        base = req("schools", measures=DEGREES, readings=DEGREE_READING, year=dict(stated="last ten years", kind=None))
+    def test_a_change_while_options_are_open_gives_the_options_again(self):
+        """Change A: a change made while options are open comes back as the options again, each with the change."""
+        base = req("schools", measures=DEGREES, readings=DEGREE_READING, year=dict(stated="2023-24", kind=None))
         state = {"pending": [dict(label="Marian University, Indianapolis", request=dict(base, schools=[S("Marian University", 151786)])),
                              dict(label="Marian University, Fond du Lac", request=dict(base, schools=[S("Marian University", 239080)]))]}
-        edit = dict(kind="edit", request=None, options=[], chosen=[], decline=None,
-                    edit=dict(changes=[dict(field="year", action="replace")],
-                              values=dict(rq.empty("schools"), year=dict(stated="2023-24", kind=None))))
-        page = self.ask("How many degrees did Marian University award? show 2023-24", edit, state)
+        options = dict(kind="options", request=None, chosen=[], decline=None, edit=None,
+                       options=[dict(label="Marian University, Indianapolis (2023-24)", request=dict(base, schools=[S("Marian University", 151786)])),
+                                dict(label="Marian University, Fond du Lac (2023-24)", request=dict(base, schools=[S("Marian University", 239080)]))])
+        page = self.ask("How many degrees did Marian University award? show 2023-24", options, state)
         self.assertEqual(page["kind"], "clarify")
         self.assertEqual(page["options"], ["Marian University, Indianapolis (2023-24)", "Marian University, Fond du Lac (2023-24)"])
-        self.assertTrue(all(o["request"]["year"]["stated"] == "2023-24" for o in state["pending"]))
 
     def test_a_model_decline_of_a_named_group_uses_the_group_entry(self):
         state = {}
@@ -889,17 +868,14 @@ class Stage50(unittest.TestCase):
         self.assertEqual(rq.no_tags("Admission rate M1 for G2"), "Admission rate for")
         self.assertEqual(rq.no_tags("Fall 2024 enrollment"), "Fall 2024 enrollment")
 
-    def test_an_edit_while_the_school_picker_is_open_asks_again_with_the_change(self):
+    def test_a_change_while_the_school_picker_is_open_asks_again_with_the_change(self):
         state = {}
         q = "How many degrees did Marian University award over the last ten years?"
-        page = self.ask(q, reply_request(req("schools", measures=DEGREES, readings=DEGREE_READING,
-                                             schools=[dict(name="Marian University", id=None)],
-                                             year=dict(stated="last ten years", kind=None))), state)
+        ten = req("schools", measures=DEGREES, readings=DEGREE_READING, schools=[dict(name="Marian University", id=None)],
+                  year=dict(stated="last ten years", kind=None))
+        page = self.ask(q, reply_request(ten), state)
         self.assertEqual(page["kind"], "picker")
-        edit = dict(kind="edit", request=None, options=[], chosen=[], decline=None,
-                    edit=dict(changes=[dict(field="year", action="replace")],
-                              values=dict(rq.empty("schools"), year=dict(stated="2023-24", kind=None))))
-        page = self.ask(q + " show 2023-24", edit, state)
+        page = self.ask(q + " show 2023-24", reply_request(dict(ten, year=dict(stated="2023-24", kind=None))), state)
         self.assertEqual(page["kind"], "picker")                           # still which Marian, now for 2023-24
         page = answer.pick_school(151786, state, self.log)
         self.assertEqual(page["kind"], "answer")
@@ -1231,7 +1207,7 @@ class Trends(unittest.TestCase):
         page = self.run_request(req("rank", measures=[M("EFD.RET_PCF")], groups=["State: Connecticut"],
                                     sort=dict(order="highest", limit=5), year=Y(stated="2016 to 2024", start=2016, end=2024)))
         self.assertTrue(any("in the denominator in one of the years" in n for n in page["notes"]), page["notes"])
-        self.assertTrue(all(r[5].endswith("points") for r in page["table"]["rows"]))
+        self.assertTrue(all(" points" in r[5] for r in page["table"]["rows"]))   # points, and the percent change
 
     def test_a_change_keeps_values_of_zero(self):
         from path.trend import difference
@@ -1263,7 +1239,21 @@ class Trends(unittest.TestCase):
     def test_the_instruction_for_questions_wholly_outside_ipeds(self):
         self.assertIn("If the question as a whole is about an outside-IPEDS topic (O tag), the request names no measure.",
                       interpret.INSTRUCTIONS)
+        # Put back after P6 (owner decision 2026-12-03): without it, the model gave up on answerable parts
         self.assertIn("If only one part of the question is outside IPEDS", interpret.INSTRUCTIONS)
+        self.assertIn('A UNITID the user types (a six-digit number)', interpret.INSTRUCTIONS)
+        self.assertIn("or chosen empty if none is open", interpret.INSTRUCTIONS)
+        self.assertIn("never decide on your own that IPEDS lacks something", interpret.INSTRUCTIONS)
+        self.assertIn('"How has it changed since 2015" is every year', interpret.INSTRUCTIONS)
+
+    def test_a_decline_with_an_outside_topic_and_an_answerable_part_answers_that_part(self):
+        """Prompt audit (2026-12-02): a decline naming an outside topic and a measure answers the measure (resolve's
+        model_decline); the code backs up the instruction."""
+        r = req("schools", measures=[M("DRVEF.ENRTOT")], schools=[S("Yale", 130794)], topic="Student loan default rates")
+        reply = dict(kind="decline", request=r, edit=None, options=[], chosen=[],
+                     decline=dict(reason="", wanted="", missing="not in IPEDS", closest=""), say=None, say_from=[], say_unknown=[])
+        page = answer.ask("Yale enrollment and its loan default rate", {}, self.log, DB, call=saved(reply))
+        self.assertEqual(page["kind"], "answer")
 
     def test_earlier_codes_are_read_through_same_as(self):
         """Graduate students are EFFYALEV 12 from 2020-21 and EFFYLEV 4 before (category_codes.csv same_as)."""
@@ -1393,7 +1383,7 @@ class Trends(unittest.TestCase):
                                     year=Y(stated="2015 to 2024", start=2015, end=2024, change=True)))
         change = page["table"]["rows"][-1]
         self.assertEqual(change[0], "Change")
-        self.assertRegex(change[2], r"^[+-]\d+\.\d points$")
+        self.assertRegex(change[2], r"^[+-]\d+\.\d points \([+-]\d+\.\d%\)$")   # and the percent change (2026-12-02)
         self.assertRegex(change[3], r"^[+-][\d,]+ \([+-]\d+\.\d%\)$")
 
     def test_breakdown_over_time_and_a_year_without_it(self):
@@ -1433,11 +1423,8 @@ class Trends(unittest.TestCase):
 
     def test_a_follow_up_changes_the_period(self):
         first = req("schools", measures=[M("DRVEF.ENRTOT")], schools=[S("Yale", 130794)], year=Y(stated="since 2015", start=2015))
-        edited = rq.apply_edit(first, dict(changes=[dict(field="year", action="replace")],
-                                           values=dict(rq.empty(), year=Y(stated="the last three years", last=3))), [first])
-        page = self.run_request(edited)
+        page = self.run_request(dict(first, year=Y(stated="the last three years", last=3)))   # the complete request (change A)
         self.assertEqual([r[0][:7] for r in page["table"]["rows"]], ["2022-23", "2023-24", "2024-25"])
-        self.assertEqual(edited["schools"], first["schools"])
 
     def test_the_trend_fields_come_through_from_the_model(self):
         y = rq.year_from_wire({"stated": "since 2015", "start": 2015, "kind": None})
@@ -1498,25 +1485,25 @@ class AISearch(unittest.TestCase):
         return call, prompts
 
     def test_a_search_brings_a_school_the_shortlist_lacked(self):
-        """"Mizzou enrollment": no nickname row, so the word search misses the school; the model searches for it."""
-        q = "Mizzou enrollment"
-        self.assertIsNone(tag_of(interpret.render(shortlist.shortlist(q, DB), None, None, q)[0], "University of Missouri-Columbia"))
+        """"Wazzu enrollment": no nickname row ("Mizzou" has one since 2026-12-02), so the word search misses the school; the model searches for it."""
+        q = "Wazzu enrollment"
+        self.assertIsNone(tag_of(interpret.render(shortlist.shortlist(q, DB), q)[0], "Washington State University"))
         call, prompts = self.scripted([
-            lambda u: wire_reply("search", words="University of Missouri"),
+            lambda u: wire_reply("search", words="Washington State University"),
             lambda u: wire_reply("request", dict(operation="schools", measures=[dict(measure=tag_of(u, "Total  enrollment"), row=[])],
-                                                 schools=[dict(name="Mizzou", school=tag_of(u, "University of Missouri-Columbia"))]))])
+                                                 schools=[dict(name="Wazzu", school=tag_of(u, "Washington State University"))]))])
         state = {}
         page = answer.ask(q, state, self.log, DB, call=call)
         self.assertEqual(page["kind"], "answer", page.get("message"))
-        self.assertEqual(page["table"]["rows"][0][0], "University of Missouri-Columbia")
+        self.assertEqual(page["table"]["rows"][0][0], "Washington State University")
         self.assertIn("SEARCHES LEFT: 2", prompts[0])
-        self.assertIn("YOUR SEARCH: 'University of Missouri'", prompts[1])
+        self.assertIn("YOUR SEARCH: 'Washington State University'", prompts[1])
         self.assertIn("SEARCHES LEFT: 1", prompts[1])
         logged = json.loads(Path(self.dir.name, "questions.jsonl").read_text(encoding="utf-8").splitlines()[-1])
         self.assertEqual(logged["calls"], 2)
-        self.assertEqual(logged["searches"][0]["words"], "University of Missouri")
+        self.assertEqual(logged["searches"][0]["words"], "Washington State University")
         self.assertIn("schools", logged["searches"][0]["added"])
-        self.assertIn(178396, logged["shortlist"].values())          # the shortlist logged is the one the answer used
+        self.assertIn(236939, logged["shortlist"].values())          # the shortlist logged is the one the answer used
 
     def test_at_most_two_searches(self):
         call, prompts = self.scripted([lambda u: wire_reply("search", words="something that is not there")])
@@ -1664,8 +1651,8 @@ class Part5dSearch(unittest.TestCase):
             self.assertNotIn(variant, ids)
         total = next(m for m in short["measures"] if m["id"] == "DRVGR.GRRTTOT")
         self.assertIn("women", total["variants"])
-        self.assertIn("graduation rate", interpret.render(short, None, None, "x")[0].lower())
-        self.assertIn("also by subgroup", interpret.render(short, None, None, "x")[0])
+        self.assertIn("graduation rate", interpret.render(short, "x")[0].lower())
+        self.assertIn("also by subgroup", interpret.render(short, "x")[0])
 
     def test_the_subgroup_asked_for_is_the_one_listed(self):
         ids = [m["id"] for m in shortlist.shortlist("graduation rate for women at Yale", DB)["measures"]]
@@ -1711,7 +1698,7 @@ class Part5dDecisions(unittest.TestCase):
     def test_years_outside_offer_the_years_held(self):
         q = "Enrollment at Yale in 1990"
         short = shortlist.shortlist(q, DB)
-        user = interpret.render(short, None, None, q)[0]
+        user = interpret.render(short, q)[0]
         self.assertFalse([o for o in short["outside"] if o["topic"].startswith("Years outside")])   # 2026-11-25: the code
         reply = wire_reply("request", dict(measures=[dict(measure=tag_of(user, "Total  enrollment"), row=[])],  # decides
                                            schools=[dict(name="Yale", school=tag_of(user, "Yale University"))],
@@ -1746,6 +1733,9 @@ class Part5e(unittest.TestCase):
         self.assertEqual(numbers_check("About 12% were awarded aid; the price was $22,408; about 1.2 million in all.", table), [])
         self.assertEqual(numbers_check("Harvard enrolled 14,695 more students than Yale.", table), ["14,695"])
         self.assertEqual(numbers_check("The share was 13%.", table), ["13%"])
+        period = ["(July 1, 2023 - June 30, 2024)"]                   # a year label is its two years (P4)
+        self.assertEqual(numbers_check("That is the 2023-24 award year.", period), [])
+        self.assertEqual(numbers_check("That is the 2024-25 award year.", period), ["2025"])
 
     def summarize(self, text):
         return answer.summarize(self.page, {"conversation_id": "t", "turns": 1}, self.log,
@@ -1769,13 +1759,15 @@ class Part5e(unittest.TestCase):
         topic = answer.run_direct(req("data_exists", measures=[M("DRVADM.DVADM01")]), {}, self.log, DB, "[t]")
         self.assertIsNone(answer.summarize(topic, {}, self.log, call=lambda *a, **k: ("x", {"input_tokens": 1, "output_tokens": 1})))
 
-    def test_penn_state_points_to_the_main_campus_first(self):
+    def test_penn_state_reads_as_the_main_campus_with_the_others_offered(self):
+        """Owner decision 2026-12-02 (9.11): a multi-campus name is its main campus, said, with the other campuses offered."""
         reply = wire_reply("request", dict(schools=[dict(name="penn state", school=None)]))
         page = answer.ask("penn state enrollment", {}, self.log, DB, call=AISearch.scripted(None, [lambda u: dict(
             reply, requests=[dict(reply["requests"][0], measures=[dict(measure=tag_of(u, "Total  enrollment"), row=[])])])])[0])
-        self.assertEqual(page["kind"], "picker")
-        self.assertEqual(page["candidates"][0][0], 214777)
-        self.assertGreater(len(page["candidates"]), 3)                   # the other campuses still show
+        self.assertEqual(page["kind"], "answer")
+        self.assertEqual(page["table"]["rows"][0][0], "Pennsylvania State University-Main Campus")
+        self.assertIn("the main campus", page["interpreted"])
+        self.assertGreaterEqual(len(page["offers"]), 3)                  # the other campuses, as buttons
 
     def test_an_empty_summary_is_not_kept(self):
         self.assertIsNone(self.summarize("   "))
@@ -1879,7 +1871,7 @@ class Explanations(unittest.TestCase):
         self.assertTrue(page["message"].startswith("**Adjusted cohort**: The group of students a rate is calculated on"))
         self.assertIn("*Source: IPEDS glossary 2025-26", page["message"])
         s = shortlist.shortlist(q, DB)
-        u = interpret.render(s, None, None, q)[0]
+        u = interpret.render(s, q)[0]
         c, d = explain_tag(u, "Adjusted cohort"), next(g["tag"] for g in s["glossary"] if g["term"] == "Adjusted cohort")
         page = self.define(q, lambda u: dict(explain=[d, c]))          # the concept still comes first
         self.assertLess(page["message"].index("The group of students"), page["message"].index("(IPEDS glossary, 2025-26 edition)"))
@@ -2218,27 +2210,26 @@ class Part6a(unittest.TestCase):
         self.assertIn("The eight Ivy League schools, plus Massachusetts Institute of Technology and Stanford University",
                       page["interpreted"])
         years = dict(rq.no_year(), span="a range of years", start=2022, end=2024)
-        trend = self.run_(req("group", measures=[M("DRVEF.ENRTOT")], groups=["Ivy League"], plus_schools=self.IVY_PLUS, year=years))
-        alone = self.run_(req("group", measures=[M("DRVEF.ENRTOT")], groups=["Ivy League"], year=years))
+        trend = self.run_(req("group", measures=[M("DRVEF.ENRTOT")], groups=["Ivy League"], plus_schools=self.IVY_PLUS, year=years,
+                              schools_shown="total"))         # the total: a small group's trend is otherwise each school
+        alone = self.run_(req("group", measures=[M("DRVEF.ENRTOT")], groups=["Ivy League"], year=years, schools_shown="total"))
         num = lambda c: int(str(c).replace(",", ""))
         for with_, without_ in zip(trend["table"]["rows"], alone["table"]["rows"]):
             self.assertGreater(num(with_[2]), num(without_[2]))      # MIT and Stanford added in every year
 
-    def test_an_added_school_can_be_edited_and_must_be_on_the_shortlist(self):
-        r = req("rank", measures=[M("DRVGR.GBA6RTT")], groups=["Ivy League"], plus_schools=self.IVY_PLUS)
-        edited = rq.apply_edit(r, dict(changes=[dict(field="plus_schools", action="remove")],
-                                       values=dict(rq.empty(), plus_schools=[243744])), [r])
-        self.assertEqual(edited["plus_schools"], [166683])
+    def test_an_added_school_must_be_on_the_shortlist(self):
         wire = wire_reply("request", dict(operation="rank", plus_schools=["S9"]))["requests"][0]
         unknown = []
         rq.request_from_wire(wire, {}, unknown)
         self.assertEqual(unknown, ["S9"])
 
     def test_a_trend_with_no_figure_uses_the_previous_one(self):
+        """Change A: the model writes the earlier figure into the complete request; code no longer fills it in."""
         state = {}
-        self.ask("Yale enrollment", reply_request(req("schools", measures=[M("DRVEF.ENRTOT")], schools=[S("Yale", 130794)])), state)
-        page = self.ask("Show a 10-year trend.",
-                        reply_request(req("schools", year=dict(rq.no_year(), span="the last N years", last=10))), state)
+        enrollment = req("schools", measures=[M("DRVEF.ENRTOT")], schools=[S("Yale", 130794)])
+        self.ask("Yale enrollment", reply_request(enrollment), state)
+        page = self.ask("Show a 10-year trend.", reply_request(dict(enrollment, year=dict(rq.no_year(), span="the last N years", last=10))),
+                        state)
         self.assertEqual(len(page["table"]["rows"]), 10)
         self.assertIn("Fall total headcount for Yale University", page["interpreted"])
 
@@ -2260,8 +2251,12 @@ class Part6a(unittest.TestCase):
         older = req("schools", measures=[M("DRVEF.ENRTOT")], schools=[S("Yale", 130794)])
         q = "use the institutions in the example set"
         short = shortlist.shortlist(q, DB, [older, earlier])
-        user = interpret.render(short, earlier, None, q, earlier=[older, earlier])[0]
-        self.assertRegex(user, r"SCHOOLS NAMED EARLIER: S\d+ Rochester Institute of Technology; S\d+ Yale University")
+        turns = [dict(question="Yale enrollment", request=older, kind="answer", text=""),
+                 dict(question="RIT against its peers", request=earlier, kind="answer", text="")]
+        user = interpret.render(short, q, turns=turns)[0]                   # change A: the conversation, in tags
+        self.assertIn("CONVERSATION", user)
+        self.assertRegex(user, r'"school": "S\d+"')                         # each earlier school is written as its tag
+        self.assertNotIn("195003", user)
 
     def test_an_edit_may_keep_what_an_earlier_request_named(self):
         from path import resolve
@@ -2307,7 +2302,7 @@ class Part6a(unittest.TestCase):
 
     def test_readings_used_only_when_asked_are_marked_on_the_shortlist(self):
         q = "What is the total cost of attendance at MIT?"
-        user = interpret.render(shortlist.shortlist(q, DB), None, None, q)[0]
+        user = interpret.render(shortlist.shortlist(q, DB), q)[0]
         self.assertRegex(user, r"Cost of attendance used to calculate net price \| [M\d, ]+ \| used only when the question "
                                r"asks for it specifically")
         self.assertRegex(user, r"Published total price \(on campus, in-state\) \| M\d+ \| default\n")
@@ -2348,7 +2343,7 @@ class Part6aDecisions(unittest.TestCase):
 
     def test_the_instruction_says_how_to_send_a_trend_with_no_figure_or_no_years(self):
         system = interpret.INSTRUCTIONS
-        self.assertIn("names no figure at all", system)
+        self.assertIn("name no figure", system)
         self.assertIn("A trend or change with no years named", system)
 
     def test_a_trend_with_no_years_covers_every_release_held(self):
@@ -2367,16 +2362,13 @@ class Part6aDecisions(unittest.TestCase):
         self.assertEqual(len(page["table"]["rows"]), 9)
         self.assertTrue(page["table"]["rows"][0][0].startswith("2016-17"))
 
-    def test_replacing_the_comparison_schools_keeps_the_school_being_compared(self):
-        before = req("school_vs_group", measures=[M("DRVGR.GBA6RTT")], schools=[S("RIT", 195003)], peers_of=195003)
-        edit = dict(changes=[dict(field="schools", action="replace")], values=dict(rq.empty(), schools=self.FIVE))
-        after = rq.apply_edit(before, edit, [before])
-        self.assertEqual([s["id"] for s in after["schools"]], [195003] + [s["id"] for s in self.FIVE])
-        removed = rq.apply_edit(after, dict(changes=[dict(field="schools", action="remove")],
-                                            values=dict(rq.empty(), schools=[S("RIT", 195003)])), [after])
-        self.assertNotIn(195003, [s["id"] for s in removed["schools"]])
-        plain = req("schools", measures=[M("DRVGR.GBA6RTT")], schools=[S("Yale", 130794)])
-        self.assertEqual([s["id"] for s in rq.apply_edit(plain, edit, [plain])["schools"]], [s["id"] for s in self.FIVE])
+    def test_the_school_being_compared_stays_when_the_model_keeps_it(self):
+        """Change A: keeping the school being compared beside new comparison schools is written by the model in the
+        complete request (code no longer merges it); the request runs with all six."""
+        after = req("schools", measures=[M("DRVGR.GBA6RTT")], schools=[S("RIT", 195003)] + self.FIVE)
+        page = answer.run_direct(after, {}, self.log, DB, "[t]")
+        self.assertEqual(page["kind"], "answer")
+        self.assertEqual(len(page["table"]["rows"]), 6)
 
     def test_the_group_label_shows_both_counts_when_the_schools_compared_are_in_it(self):
         r = req("school_vs_group", measures=[M("DRVGR.GBA6RTT")], schools=[S("RIT", 195003)] + self.FIVE, peers_of=195003)

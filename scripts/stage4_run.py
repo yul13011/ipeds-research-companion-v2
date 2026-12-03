@@ -134,17 +134,20 @@ def main():
     parser.add_argument("--yes", action="store_true")
     parser.add_argument("--model", choices=[m.lower() for m in config.MODELS], required=True)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--source", nargs="+", choices=evaluation.QUESTION_SET,
+                        help="only these sources, e.g. --source bad for the badly written set")
+    parser.add_argument("--name", help="run folder under logs/stage4 (default: the model)")
     args = parser.parse_args()
     if not args.yes:
         sys.exit("This makes live API calls. Add --yes to run it.")
     model = config.MODELS[args.model.title()]
-    folder = config.LOG_DIR / "stage4" / args.model
+    folder = config.LOG_DIR / "stage4" / (args.name or args.model)
     folder.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         (folder / name).unlink(missing_ok=True)
     shutil.rmtree(folder / "parts", ignore_errors=True)
     jobs = [(i, source, case, turns, str(folder / "parts" / f"{i:04d}"), model, args.workers)
-            for i, (source, case, turns) in enumerate(conversations())]
+            for i, (source, case, turns) in enumerate(conversations()) if not args.source or source in args.source]
     if args.workers <= 1:
         for job in jobs:
             run_conversation(job)

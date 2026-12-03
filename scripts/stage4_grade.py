@@ -176,6 +176,8 @@ def report():
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(r for r in rows if r["model"] == model)
+    counts = evaluation.refresh(stage4_run=MODELS[-1])          # questions.csv: last result and derived columns
+    print(f"questions.csv refreshed from {MODELS[-1]}: is_correct by source", dict(sorted(counts.items())))
     for model in MODELS:
         g = [r for r in rows if r["model"] == model]
         print(f"\n## {model}")

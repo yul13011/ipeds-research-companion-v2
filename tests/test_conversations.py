@@ -18,7 +18,7 @@ from path import answer, request as rq
 from path.log import Log
 
 import evaluation
-SET = evaluation.conversations()                     # docs/evaluation/questions.csv
+SET = evaluation.conversations(include_new=True)     # docs/evaluation/questions.csv, new rows too
 KNOWN_GAPS = {"Universities that award research doctorates"}   # C01.4: no group row yet (convention 1; report)
 
 
@@ -31,13 +31,15 @@ def row(**k):
 class TheSet(unittest.TestCase):
     def test_shape_of_the_set(self):
         convs = {r["conv"] for r in SET}
-        self.assertEqual(len(convs), 36)        # C01-C27 from the draft, C28-C31 for Issue 10, 5 manual-testing (2026-12-01)
-        self.assertEqual(len(SET), 94)
+        self.assertEqual(len(convs), 115)       # conversations: 31 test set, 5 manual-testing, 31 finance, 30 coverage (2026-12-01),
+                                                # 18 "about" (P4, 2026-12-02)
+        self.assertEqual(len(SET), 207)
+        self.assertEqual(len({r["conv"] for r in SET if r["source"] == "conversation"}), 31)
         test = {r["conv"] for r in SET if r["split"] == "test"}
         self.assertEqual(len(test), 10)                                    # about a third held back
         self.assertEqual({r["split"] for r in SET}, {"dev", "test"})
         for r in SET:
-            for k in r["expect"].split(" or "):
+            for k in r["expect"].split("|"):
                 self.assertIn(k, cg.KINDS, r["conv"])
             self.assertIn(r["schools_shown"], ("", "each", "combined"))
             self.assertIn(r["years_shown"], ("", "one", "each", "sum", "average"))
@@ -71,6 +73,24 @@ class AgainstTheData(unittest.TestCase):
                 self.assertTrue(set(g.split("|")) & (groups | KNOWN_GAPS), (r["conv"], g))
             for m in cg.items(r["measures"]):
                 self.assertTrue(any(a.split("[")[0] in measures for a in m.split("|")), (r["conv"], m))
+
+    def test_finance_and_coverage_rows_name_real_measures_schools_and_groups(self):
+        latest = self.db.execute("SELECT MAX(year) FROM directory").fetchone()[0]
+        ids = {u for (u,) in self.db.execute("SELECT UNITID FROM directory WHERE year = ?", (latest,))}
+        groups = {g for (g,) in self.db.execute("SELECT group_name FROM group_list")}
+        measures = {m for (m,) in self.db.execute("SELECT \"table\" || '.' || variable FROM dict_measures")} |                    {"rate:" + r for (r,) in self.db.execute("SELECT rate FROM dict_rates")}
+        rows = [r for r in evaluation.rows() if r["source"] in ("finance", "coverage")]
+        self.assertEqual(len(rows), 73)
+        for r in rows:
+            self.assertIn(r["status"], ("approved", "tested"), r["id"])   # approved 2026-12-01; tested once run
+            for u in cg.items(r["schools"]):
+                self.assertIn(int(u), ids, r["id"])
+            for g in cg.items(r["groups"]):
+                self.assertTrue(set(g.split("|")) <= groups, (r["id"], g))
+            for m in cg.items(r["measures"]):
+                self.assertTrue(all(a.split("[")[0].split("?")[0] in measures for a in m.split("|")), (r["id"], m))
+            for k in r["expect"].split("|"):
+                self.assertIn(k, ("answer", "clarify", "decline"), r["id"])
 
     def test_recorded_figures_match_the_database(self):
         found = conversation_figures.figures(self.db)
@@ -147,3 +167,56 @@ class Grader(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DerivedColumns(unittest.TestCase):
+    """is_correct, question_type and failure_reason in docs/evaluation/questions.csv (owner request 2026-12-01)."""
+    def s4(self, **k):
+        base = dict(category="scored", score="correct answer", expect="answer", got="answer", measure_right="True",
+                    schools_right="True", why="")
+        base.update(k)
+        return base
+
+    def r(self, **k):
+        base = dict(source="log", conversation="1", turn="1", category="scored", expect="answer")
+        base.update(k)
+        return base
+
+    def test_one_style_for_the_expected_kind(self):
+        self.assertEqual(evaluation.kind_style("ask or answer"), "answer|clarify")
+        self.assertEqual(evaluation.kind_style("decline or answer"), "answer|decline")
+        self.assertEqual(cg.check_kind("answer|clarify", dict(kind="picker"))[0], True)        # the graders read it
+        self.assertEqual(cg.check_kind("clarify", dict(kind="clarify"))[0], True)
+
+    def test_a_clarifying_question_is_correct_only_where_allowed(self):
+        ok, _, why = evaluation._stage4_derived(self.r(), self.s4(score="clarifying question", got="clarify", expect="answer|clarify"), "x")
+        self.assertEqual((ok, why), ("1", ""))
+        ok, _, why = evaluation._stage4_derived(self.r(), self.s4(score="clarifying question", got="clarify", expect="answer"), "x")
+        self.assertEqual(ok, "0")
+        self.assertIn("clarifying question", why)
+
+    def test_failure_reason_from_the_review_or_the_grader(self):
+        _, _, why = evaluation._stage4_derived(self.r(), self.s4(score="wrong reading", why="showed all students"), "x")
+        self.assertEqual(why, "showed all students")
+        _, _, why = evaluation._stage4_derived(self.r(), self.s4(score="wrong reading", measure_right="False"), "x")
+        self.assertEqual(why, "measure not the expected one")
+        ok, kind, why = evaluation._stage4_derived(self.r(category="greeting"), self.s4(category="greeting", score="decline"), "x")
+        self.assertEqual((ok, why), ("", ""))                                          # not scored: blank
+
+    def test_question_type_from_recorded_columns_only(self):
+        self.assertEqual(evaluation._conversation_type(dict(operation="group", years_shown="sum", years="2020-21..2024-25")), "group + trend")
+        self.assertEqual(evaluation._conversation_type(dict(operation="", years_shown="", years="")), "unclear")
+        self.assertEqual(evaluation._type(None, True), "trend")
+
+    def test_the_file_is_consistent(self):
+        rows = evaluation.rows()
+        for r in rows:
+            self.assertIn(r["is_correct"], ("", "0", "1"), r["id"])
+            if r["is_correct"] == "0":
+                self.assertTrue(r["failure_reason"], r["id"])
+            if r["status"] in ("approved", "new", "not run (all repeats)") or r["repeat"] == "yes":
+                self.assertEqual(r["is_correct"], "", r["id"])
+            if r["source"] in ("conversation", "manual"):
+                self.assertNotIn("ask", r["expect"].split("|"), r["id"])
+        self.assertEqual(sum(r["source"] == "manual" and r["status"] in ("approved", "tested") for r in rows), 11)
+        self.assertEqual(len([c for c in evaluation.conversations() if c["conv"].startswith("m0")]), 11)   # run from step 3 on

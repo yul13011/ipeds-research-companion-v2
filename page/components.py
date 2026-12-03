@@ -183,6 +183,7 @@ def render_answer(page, key, latest=False, on_button=None, model=None, number=No
         for i, part in enumerate(page['pages'], 1):
             render_answer(part, f'{key}_task_{i}', latest and i == len(page['pages']), on_button, model, number=i)
         return
+    if page.get('say'): st.write(_md(page['say']))     # change B: the model's checked reply, above the answer
     if kind == 'answer':
         if number: st.markdown(f'**{number}. {_md(page["interpreted"])}**')
         else: st.caption('Interpreted as: ' + _md(page['interpreted']))

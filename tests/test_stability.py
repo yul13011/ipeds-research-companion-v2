@@ -29,7 +29,7 @@ def saved(request):
 
 def cs_bachelors_ten_years():
     r = rq.empty("group")
-    r["measures"] = [dict(id="C_A.CTOTALT", row=[dict(column="CIPCODE", code="11.07"), dict(column="AWLEVEL", code="5")])]
+    r["measures"] = [dict(id="C_A.CTOTALT", row=[dict(column="CIPCODE", code="S:Computer science"), dict(column="AWLEVEL", code="5")])]
     r["year"] = dict(rq.no_year(), span="the last N years", last=10)
     return r
 
@@ -125,7 +125,7 @@ class OnTheData(unittest.TestCase):
         latest = self.db.execute("SELECT MAX(year) FROM C_A").fetchone()[0]
         expected = self.db.execute(
             "SELECT SUM(c.CTOTALT) FROM C_A c JOIN group_membership g ON g.unitid = c.UNITID AND g.year = c.year "
-            "WHERE c.year = ? AND c.CIPCODE = '11.07' AND c.AWLEVEL = 5 AND c.MAJORNUM = 1 AND g.group_name = 'National universe'",
+            "WHERE c.year = ? AND c.CIPCODE IN ('11.01', '11.07') AND c.AWLEVEL = 5 AND c.MAJORNUM = 1 AND g.group_name = 'National universe'",
             (latest,)).fetchone()[0]
         self.assertEqual(int(rows[-1][-1].replace(",", "")), expected)
 

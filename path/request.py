@@ -23,6 +23,9 @@ measure and any group; no part is specific to one kind of question.
     general     for define, only when nothing on the shortlist explains it: the model's own short explanation, shown
                 labelled as general knowledge, not IPEDS documentation
     readings    the reading the user chose for a term with several readings: {"term", "reading"}
+    schools_shown  each school, the total, or the mean per school (SCHOOLS_SHOWN); None: the code's default
+    years_shown    one year, each year, the sum or yearly average over the years, or the change (YEARS_SHOWN); None:
+                one year for one year, each year for a period (Part A, owner decision 2026-12-02)
 
 Reserved for the next stage, not built: `formula` (ratio, difference, percent change, share of
 total across measures) and `category_sets` (several categories of one breakdown combined). Both
@@ -44,13 +47,15 @@ OPERATIONS = {
     "data_exists": "what data exists on a topic, and for which years",
 }
 LIST_FIELDS = ("measures", "schools", "groups", "plus_schools", "conditions", "readings")
-SCALAR_FIELDS = ("operation", "peers_of", "breakdown", "split_by", "sort", "year", "topic")
+SCALAR_FIELDS = ("operation", "peers_of", "breakdown", "split_by", "sort", "year", "topic", "schools_shown", "years_shown")
 COMPARISONS = (">", ">=", "<", "<=", "=", "!=")
 YEAR_KINDS = ("fall", "fiscal year", "academic year", "aid year", "entering cohort", "class year", "calendar year", "latest")
 MISSING = ("measure", "group", "calculation", "breakdown", "not in IPEDS", "not a data question", "other")   # never
                                                 # "years": the code alone decides which years are held (2026-11-25)
 MEMBERSHIP = ("each year", "today")         # a group over time: each year's own schools (default), or today's schools
 SPANS = ("one year", "from a year on", "a range of years", "the last N years", "the change between two years")
+SCHOOLS_SHOWN = ("each", "total", "average")   # average: the mean per school, N stated; rates stay pooled from counts
+YEARS_SHOWN = ("one", "each", "sum", "average", "change")   # change: the difference and the percent change
 
 
 def obj(**props):
@@ -63,8 +68,8 @@ def obj(**props):
 # Unused fields are empty: "" for a tag, a fixed choice or text, 0 for a number, an empty list. None of these can be
 # a real value (checked field by field, 2026-11-25). The shape has no "value or null" choices: those, not its length
 # or its lists of tags, are what made the API's grammar too large (Part 5g, scripts/reply_format_size.py). The request
-# shape appears once, as the items of `requests`: one item for a new question, one holding an edit's new values, or
-# two or three options with labels. from_wire() maps tags back to real IDs and "" or 0 to None.
+# shape appears once, as the items of `requests`: one complete request for each turn (change A: a follow-up is
+# written in full, never as an edit), or two or three options with labels. from_wire() maps tags back to real IDs and "" or 0 to None.
 TAG_RANGES = {"measures": ("M", 64), "schools": ("S", 16), "groups": ("G", 20), "rows": ("R", 64), "sets": ("B", 32),
               "readings": ("T", 24), "outside": ("O", 4), "concepts": ("C", 4), "glossary": ("D", 4)}
 STRING, INTEGER = {"type": "string"}, {"type": "integer"}
@@ -84,6 +89,8 @@ def reply_schema():
     """The structured-output schema, the same for every question."""
     of = lambda kind: one_of([f"{TAG_RANGES[kind][0]}{i}" for i in range(1, TAG_RANGES[kind][1] + 1)])
     of_explain = one_of([f"{TAG_RANGES[k][0]}{i}" for k in ("concepts", "glossary") for i in range(1, TAG_RANGES[k][1] + 1)])
+    of_explain_or_outside = one_of([f"{TAG_RANGES[k][0]}{i}" for k in ("outside", "concepts", "glossary")
+                                    for i in range(1, TAG_RANGES[k][1] + 1)])
     request = obj(
         label=STRING,
         operation={"type": "string", "enum": list(OPERATIONS)},
@@ -105,18 +112,17 @@ def reply_schema():
         readings={"type": "array", "items": of("readings")},
         explain={"type": "array", "items": of_explain},          # define: the C and D tags that explain the word
         general=STRING,                                          # define, as a last resort: a short explanation
+        schools_shown=or_none({"enum": list(SCHOOLS_SHOWN)}),
+        years_shown=or_none({"enum": list(YEARS_SHOWN)}),
     )
     return obj(
-        kind={"type": "string", "enum": ["request", "edit", "options", "choose", "decline", "about_decline", "search",
-                                         "several"]},
+        kind={"type": "string", "enum": ["request", "options", "choose", "decline", "answer_about", "search", "several"]},
         search_words=STRING,                    # kind search: the words to look for (plain text, never nullable)
+        say=STRING,                             # change B: at most two sentences, checked by code before it is shown
+        say_from={"type": "array", "items": of_explain_or_outside},   # the O, C, D tags a claim about IPEDS rests on
         requests={"type": "array", "items": request},
-        changes={"type": "array", "items": obj(
-            field={"type": "string", "enum": list(LIST_FIELDS + SCALAR_FIELDS)},
-            action={"type": "string", "enum": ["add", "remove", "replace", "back"]})},
         chosen={"type": "array", "items": INTEGER},
-        decline=obj(reason=STRING, wanted=STRING, missing=or_none({"enum": list(MISSING)}), closest=STRING,   # read only
-                    about=or_none({"enum": ["why", "where", "instead"]})),                      # for kind decline
+        decline=obj(reason=STRING, wanted=STRING, missing=or_none({"enum": list(MISSING)}), closest=STRING),   # the log only
     )
 
 
@@ -162,6 +168,7 @@ def request_from_wire(r, tags, unknown=None):
         readings=[dict(term=x[0], reading=x[1]) for x in (look(t, "readings") for t in r.get("readings") or []) if x],
         explain=[x for x in map(explained, r.get("explain") or []) if x] if r["operation"] == "define" else [],
         general=(r.get("general") or "").strip() or None if r["operation"] == "define" else None,
+        schools_shown=r.get("schools_shown") or None, years_shown=r.get("years_shown") or None,
     )
 
 
@@ -177,12 +184,15 @@ def from_wire(reply, tags=None):
     labels = [no_tags(r.get("label")) or f"Option {i + 1}" for i, r in enumerate(reply["requests"])]
     return dict(kind=kind, search_words=(reply.get("search_words") or "").strip() or None,
                 request=items[0] if kind in ("request", "decline") and items else None,
-                edit=dict(changes=reply["changes"], values=items[0] if items else None) if kind == "edit" else None,
+                edit=None,                              # change A: every follow-up is a complete request
                 options=[dict(label=l, request=r) for l, r in zip(labels, items)] if kind == "options" else [],
                 several=items if kind == "several" else [],     # two or three requests, answered together
                 chosen=reply.get("chosen") or [],
-                decline=({k: (v or None) if k in ("missing", "about") else v for k, v in reply["decline"].items()}
-                         if reply.get("decline") else None) if kind in ("decline", "about_decline") else None,
+                decline=({k: (v or None) if k == "missing" else v for k, v in reply["decline"].items()}
+                         if reply.get("decline") else None) if kind == "decline" else None,
+                say=(reply.get("say") or "").strip() or None,
+                say_from=[tags[t] for t in reply.get("say_from") or [] if t in (tags or {})],
+                say_unknown=[t for t in reply.get("say_from") or [] if t not in (tags or {})],
                 unknown_tags=sorted(set(unknown)))
 
 
@@ -215,6 +225,7 @@ def to_wire(r, tags):
         split_by=r["split_by"], sort=r["sort"], year=r["year"], topic=r["topic"],
         explain=[t(x["kind"], x["key"]) for x in r.get("explain") or []], general=r.get("general") or "",
         readings=[t("readings", (x["term"], x["reading"])) for x in r["readings"]],
+        schools_shown=r.get("schools_shown") or "", years_shown=r.get("years_shown") or "",
     )
 
 
@@ -269,7 +280,7 @@ def empty(operation="schools"):
     """A request with every part present and empty."""
     return {"operation": operation, "measures": [], "schools": [], "groups": [], "peers_of": None, "conditions": [],
             "breakdown": None, "split_by": None, "sort": None, "year": no_year(), "topic": None,
-            "readings": [], "explain": [], "general": None, "plus_schools": []}
+            "readings": [], "explain": [], "general": None, "plus_schools": [], "schools_shown": None, "years_shown": None}
 
 
 def same(a, b):
@@ -278,33 +289,6 @@ def same(a, b):
         key = ("id" if a.get("id") is not None else "name") if "name" in a else next(iter(a))
         return a.get(key) == b.get(key)
     return a == b
-
-
-def apply_edit(previous, edit, history):
-    """Apply a follow-up edit to the previous request. `history` is the list of earlier requests, oldest first.
-
-    add / remove / replace work on every list field; replace (or remove, which clears) on every other field.
-    "back" restores the request before the previous one.
-    """
-    new = copy.deepcopy(previous)
-    values = edit.get("values") or empty()
-    for change in edit["changes"]:
-        field, action = change["field"], change["action"]
-        if action == "back":
-            return copy.deepcopy(history[-2]) if len(history) >= 2 else new
-        if field in LIST_FIELDS:
-            given = values.get(field) or []
-            if action == "add":
-                new[field] += [x for x in given if not any(same(x, y) for y in new[field])]
-            elif action == "remove":
-                new[field] = [y for y in new[field] if not any(same(x, y) for x in given)]
-            else:
-                kept = [s for s in new[field] if field == "schools" and s.get("id") is not None and
-                        s["id"] == new["peers_of"] and not any(same(x, s) for x in given)]
-                new[field] = kept + copy.deepcopy(given)    # the school being compared stays unless removed
-        else:                                               # (owner decision 2026-11-25)
-            new[field] = copy.deepcopy(values.get(field)) if action != "remove" else empty()[field]
-    return new
 
 
 def used_ids(request):

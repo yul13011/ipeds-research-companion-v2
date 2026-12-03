@@ -10,7 +10,7 @@ import math
 import re
 import sqlite3
 import threading
-from collections import Counter
+from collections import Counter, defaultdict
 
 from path.request import TAG_RANGES, fill_years
 
@@ -224,8 +224,16 @@ def build_index(db):
     groups = {g: dict(name=g, statement=s, status=status, text=" ".join([g, w or "", s or ""]), main=w or "",
                       context=" ".join([g, s or ""]))
               for g, w, s, status in q("SELECT group_name, words, statement, status FROM group_list")}
-    rows = {(t, c, code): dict(table=t, column=c, code=code, label=label, text=f"{label} {syn or ''}")
-            for t, c, code, label, syn in q('SELECT k."table", k."column", c.code, c.label, c.synonyms FROM row_keys k JOIN (SELECT * FROM dict_category_codes WHERE in_latest = \'yes\') c '
+    field = (q("SELECT statement FROM dict_terms WHERE term = 'message' AND reading = 'field of study'") or [("",)])[0][0]
+    def shown(c, code, label, level, sum_of):   # a field of study shows its CIP codes, so a subject (11.01 + 11.07)
+        if c.upper() != "CIPCODE" or not field: # and its part (11.07) are told apart (P4)
+            return label
+        codes = " + ".join(x.strip() for x in sum_of.split(",")) if level == "subject" and sum_of else code
+        return field.format(label=label, code=codes)
+    rows = {(t, c, code): dict(table=t, column=c, code=code, label=shown(c, code, label, level, sum_of), level=level,
+                               text=f"{label} {syn or ''}")
+            for t, c, code, label, syn, level, sum_of in q('SELECT k."table", k."column", c.code, c.label, c.synonyms, c.level, '
+                                       'c.sum_of FROM row_keys k JOIN (SELECT * FROM dict_category_codes WHERE in_latest = \'yes\') c '
                                        'ON c."table" = k."table" AND UPPER(c."column") = UPPER(k."column")')}
     labels = {(t, c.upper(), str(code)): label for t, c, code, label in q('SELECT "table", "column", code, label FROM dict_category_codes WHERE in_latest = \'yes\'')}
     def held(table, pairs):                     # {column: code} -> "label; label", in the words IPEDS uses
@@ -319,7 +327,7 @@ def _get_index(db, db_path):
 
 
 def public(entry):
-    return {k: v for k, v in entry.items() if k != "text"}
+    return {k: v for k, v in entry.items() if k not in ("text", "level")}
 
 
 def shortlist(question, db_path, carried=()):
@@ -420,12 +428,22 @@ def shortlist(question, db_path, carried=()):
             measures.setdefault(detailed, entries[detailed])
     tables = {m["table"] for m in measures.values()}
     bm25, rows = index["rows"]
-    for table in tables & {r["table"] for r in rows.values()}:     # the best rows of each shortlisted multi-row table
-        for key in [k for k in bm25.search(question, 400) if k[0] == table][:ROWS_PER_TABLE]:
+    scores = bm25.scores(question)
+    for table in tables & {r["table"] for r in rows.values()}:     # the best rows of each shortlisted multi-row table:
+        columns = defaultdict(dict)                                # each column judged against its own best row, so a
+        for k, v in scores.items():                                # strong field of study keeps "bachelor's" (P4)
+            if k[0] == table:
+                columns[rows[k]["column"]][k] = v
+        ranked = sorted((k for c in columns.values() for k in best(c, ROWS_PER_TABLE)), key=lambda k: -scores[k])
+        keep = [best(c, 1)[0] for c in columns.values()]           # each column's best row is always kept,
+        keep += [k for k in ranked if k not in keep][:max(0, ROWS_PER_TABLE - len(keep))]   # then the next best
+        for key in sorted(keep, key=ranked.index):
             found["rows"].setdefault(key, rows[key])
     for key, s in index["sets"][1].items():     # every loaded set for a shortlisted table
         if s["table"] in tables:
             found["sets"].setdefault(key, s)
+    found["rows"] = dict(sorted(found["rows"].items(), key=lambda kv: kv[1]["level"] != "subject"))   # a subject before
+                                                                                     # the series it adds up (P4)
     found["measures"] = dict(sorted(measures.items(), key=lambda kv: bool(kv[1].get("retired"))))  # retired last
     short = tag({kind: [public(e) for e in found[kind].values()] for kind in LIMITS}, index)
     short["either"] = either

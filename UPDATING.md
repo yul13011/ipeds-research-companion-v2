@@ -179,6 +179,9 @@ Version 1's variables stay in place while version 2 runs; version 2 never reads 
 | `IPEDS_CONVERSATION_QUESTIONS` | `40` |
 | `IPEDS_V2_QUESTIONS_SHEET` | version 2's question sheet: its address (not version 1's) |
 | `IPEDS_V2_GSHEETS_CREDENTIALS` | secret: the service account's JSON key (version 1's account, the same key as `IPEDS_GSHEETS_CREDENTIALS`) |
+| `IPEDS_V2_TESTER_CODE` | secret (P5): the code in the owner's tester link, `…/?tester=<code>`. A session opened with it is logged as "owner"; every other session as "user". Never logged or shown |
+| `IPEDS_V2_FEEDBACK_WORKSHEET` | optional (P5): the feedback tab's name; default `feedback`. The tab is made on its first row |
+| `IPEDS_V2_FEEDBACK_PER_SESSION` | optional (P5): feedback rows one session can send; default `20` |
 
 ### Switching to version 2
 
@@ -259,5 +262,7 @@ The same applies when the 2024-25 provisional release is replaced by its final v
 ### The hosted log
 
 Version 2's Google Sheet, one row per turn; the disk log at `/var/data/v2/logs` on the host is the backup.
+- Columns are matched by name (P5): a column the tab lacks is added at the far right, and filled cells never change. `who` ("owner" or "user") and `question_id` link a row to its feedback.
+- Feedback goes to the `feedback` tab (time, question id, who, question, interpreted_as, rating, comment, app_version), backed up in `feedback.jsonl` beside the disk log.
 - Download the sheet as CSV (File → Download → CSV).
 - Then `.venv\Scripts\python.exe scripts/hosted_log.py <file.csv>` writes `docs/hosted_questions.csv` (untracked) for choosing new real users' questions.

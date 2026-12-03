@@ -11,17 +11,17 @@ columbia,alias,190150,Columbia University in the City of New York,
 penn,alias,215062,University of Pennsylvania,
 university of pennsylvania,alias,215062,University of Pennsylvania,
 cornell,alias,190415,Cornell University,
-umich,picker,,,university of michigan
-uw madison,picker,,,university of wisconsin madison
+umich,main campus,170976,University of Michigan-Ann Arbor,
+uw madison,main campus,240444,University of Wisconsin-Madison,
 uconn,picker,,,university of connecticut
-umass,picker,,,university of massachusetts
+umass,main campus,166629,University of Massachusetts-Amherst,
 cal,picker,,,university of california berkeley
 berkeley,picker,,,university of california berkeley
 ut austin,picker,,,university of texas austin
-georgia tech,picker,,,georgia institute of technology
+georgia tech,main campus,139755,Georgia Institute of Technology-Main Campus,
 virginia tech,picker,,,virginia polytechnic institute
 ole miss,picker,,,university of mississippi
-penn state,alias,214777,Pennsylvania State University-Main Campus,pennsylvania state university
+penn state,main campus,214777,Pennsylvania State University-Main Campus,
 unc,system or school,199120,University of North Carolina at Chapel Hill,System: University of North Carolina
 university of north carolina,system or school,199120,University of North Carolina at Chapel Hill,System: University of North Carolina
 texas a&m,system or school,228723,Texas A&M University-College Station,System: Texas A&M University System
@@ -35,3 +35,40 @@ bu,ambiguous,,,boston university; binghamton university; baylor university
 u of m,ambiguous,,,university of michigan; university of minnesota; university of maryland; university of memphis; university of mississippi; university of montana; university of miami
 wsu,ambiguous,,,washington state university; wayne state university; wichita state university; winona state university; weber state university
 osu,ambiguous,,,ohio state university; oklahoma state university; oregon state university
+southern arkansas university,main campus,107983,Southern Arkansas University Main Campus,
+university of new hampshire,main campus,183044,University of New Hampshire-Main Campus,
+eastern new mexico university,main campus,187648,Eastern New Mexico University-Main Campus,
+university of new mexico,main campus,187985,University of New Mexico-Main Campus,
+new mexico state university,main campus,188030,New Mexico State University-Main Campus,
+university of akron,main campus,200800,University of Akron Main Campus,
+bowling green state university,main campus,201441,Bowling Green State University-Main Campus,
+university of cincinnati,main campus,201885,University of Cincinnati-Main Campus,
+ohio state university,main campus,204796,Ohio State University-Main Campus,
+ohio university,main campus,204857,Ohio University-Main Campus,
+wright state university,main campus,206604,Wright State University-Main Campus,
+oklahoma state university,main campus,207388,Oklahoma State University-Main Campus,
+pennsylvania state university,main campus,214777,Pennsylvania State University-Main Campus,
+university of virginia,main campus,234076,University of Virginia-Main Campus,
+purdue university,main campus,243780,Purdue University-Main Campus,
+ohio state,main campus,204796,Ohio State University-Main Campus,
+purdue,main campus,243780,Purdue University-Main Campus,
+uva,main campus,234076,University of Virginia-Main Campus,
+university of michigan,main campus,170976,University of Michigan-Ann Arbor,
+rutgers,main campus,186380,Rutgers University-New Brunswick,
+rutgers university,main campus,186380,Rutgers University-New Brunswick,
+arizona state,main campus,104151,Arizona State University Campus Immersion,
+arizona state university,main campus,104151,Arizona State University Campus Immersion,
+asu,main campus,104151,Arizona State University Campus Immersion,
+university of maryland,main campus,163286,University of Maryland-College Park,
+indiana university,main campus,151351,Indiana University-Bloomington,
+university of washington,main campus,236948,University of Washington-Seattle Campus,
+university of missouri,main campus,178396,University of Missouri-Columbia,
+mizzou,main campus,178396,University of Missouri-Columbia,
+university of nebraska,main campus,181464,University of Nebraska-Lincoln,
+university of south carolina,main campus,218663,University of South Carolina-Columbia,
+university of massachusetts,main campus,166629,University of Massachusetts-Amherst,
+university of hawaii,main campus,141574,University of Hawaii at Manoa,
+university of pittsburgh,main campus,215293,University of Pittsburgh-Pittsburgh Campus,
+pitt,main campus,215293,University of Pittsburgh-Pittsburgh Campus,
+georgia state,main campus,139940,Georgia State University,
+georgia state university,main campus,139940,Georgia State University,

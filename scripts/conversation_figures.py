@@ -58,7 +58,7 @@ def mean(v):
     return f"{v:,.0f}|{v:,.1f}"
 
 
-CS = "AND CIPCODE = '11.07' AND AWLEVEL = 5 AND MAJORNUM = 1"
+CS = "AND CIPCODE IN ('11.01', '11.07') AND AWLEVEL = 5 AND MAJORNUM = 1"   # the subject computer science (P4)
 CS101 = "AND CIPCODE = '11.01' AND MAJORNUM = 1"
 Y5 = (2020, 2021, 2022, 2023, 2024)
 Y10 = tuple(range(2015, 2025))
