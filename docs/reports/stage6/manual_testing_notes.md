@@ -43,7 +43,9 @@ Owner's manual testing of the live app, from Nov 28, 2026. Issues are noted as f
 3. Replace the word-match "closest matches" list with these offers, or show it only when there are no offers.
 4. Tests: questions about data IPEDS lacks where a near alternative exists, each expecting the alternative as an offer.
 
-## Issue 3. Degrees by field of study (CIP) aren't set up
+## Issue 3. Degrees by field of study (CIP) aren't set up — FIXED Nov 30, 2026 (confirmed on the live app Dec 1)
+
+**Status:** fixed. The four-digit CIP series are loaded for degrees (C_A) and programs (CDEP), field and award level combine, and the CIP 2020 change is handled. On the live app (database 5713b16), "how many econ phd graduates" answers correctly (1,399 research doctorates in Economics, CIP 45.06, 2023-24). Remaining work is tracked in Issue 8 (everyday subject words spanning several codes) and the NCES crosswalk still to add to docs/sources.
 
 **Question:** "how many econ phds are awarded?"
 
@@ -171,4 +173,63 @@ Points for Claude Code to check when building:
 
 ---
 
-**Plan for these issues (Nov 29, 2026):** see `docs/V3_PROPOSAL.md`, section 10: first add conversation memory and the model's grounded voice to version 2 (changes A and B), with the dictionary gaps (field-of-study codes, groups, mergers, SAT) in parallel; measure on the conversation test set; go to version 3 only if needed.
+**Plan for these issues (Nov 29, 2026):** see `docs/V3_PROPOSAL.md`, Part A: first add conversation memory, the model's grounded voice and looking around on empty answers to version 2 (changes A, B and C), with the dictionary gaps (field-of-study codes, groups, mergers, SAT) in parallel; measure on the conversation test set; go to version 3 only if needed.
+
+## Issue 8. A field with no degree level named shows no value (Dec 1, after the fields-of-study deploy)
+
+**Question:** "how many CS graduates from Yale"
+
+**What happened:** "The table reports awards and degrees conferred in Computer Science (CIP 11.07) for Yale University for July 1, 2023 to June 30, 2024. The table lists no value for Yale University in that category."
+
+**Expected:** Yale's computer science awards for 2023-24 (Yale awards CS degrees every year), with the degree levels it used stated.
+
+**Possible causes (to explain before fixing):**
+1. With no degree level named, the app uses the all-levels total; the completions file may carry that total only for the all-fields row (CIP 99), not for each field.
+2. Yale may report some CS under another code (for example a joint program).
+3. The wording makes a blank caused by the app's own selection read like "no awards".
+
+**Explanation (Claude Code, Dec 1):** the data is right. Yale reports computer science under CIP 11.01 (233 awards, all levels, 2023-24; 244 across family 11) and has no rows under 11.07 in any year. The approved synonyms "computer science; CS" sit on 11.07 alone, so the shortlist offered only 11.07. All-levels totals exist on field rows at every CIP level. The same risk applies to everyday words that span several series (computer science, medicine, nursing, economics, law); families aren't affected.
+
+**Plan (Dec 1):** (1) a reviewed subjects list (proposal requested from Claude Code), e.g. computer science = 11.01 + 11.07; (2) change C in `docs/V3_PROPOSAL.md` section 2.3: when an answer comes back empty, look around the family and say where the school does report; (3) "Interpreted as" always lists the codes. Conversation C27 added to the conversation set.
+
+## Issue 9. A slow question freezes the app; no way to stop it, and little visibility into what it's doing
+
+**Question (live app, Dec 1):** "number of computer science bachelor's degrees in the past 10 years in all universities"
+
+**What happened:** the app spun for several minutes and froze. There was no way to cancel, and no sign of which step was slow or whether anything had gone wrong.
+
+**Expected**
+1. A **Stop** button while a question is running, which cancels it cleanly and leaves the conversation usable.
+2. **Visible, informative progress,** like Claude and Claude Code show their work: which step is running, what it found, and what isn't working. For example: "Reading your question… Matched Computer Science (CIP 11.07) and bachelor's degrees… Group: all universities (2,4xx schools)… Fetching 10 years of completions… still running after 20 s: this is a large national query…". Errors say what failed, in plain words.
+3. Over time, users **learn how the app works** from what it shows: the search, how it read the question, the query, the checks. For example, a collapsible "How I got this answer" under each reply.
+
+**Likely causes (to confirm):**
+- The data query has no time limit (only model calls have one, 30 s). A national ten-year query on field rows across about 6,000 schools may be slow on the hosted Starter instance (0.5 CPU), especially without an index on the columns it filters (CIPCODE, AWLEVEL, MAJORNUM).
+- The progress shown is only the short status line from Part 5e.
+
+**Proposed fix**
+1. **Speed first:** measure this query locally and on the host; add the indexes the completions queries need; set a time limit on data queries with a friendly message ("This national query is taking too long; try fewer years or a group").
+2. **A Stop button** that cancels the running question (model call and query) and keeps the conversation.
+3. **A progress panel** that lists each step as it happens, with what it found and how long it's taking, and says plainly what failed. It stays as a collapsible "How I got this answer" trace under each reply (search results, how the question was read, the request, the query summary, the checks), with no internal file names.
+4. In version 3, the same panel shows the model's tool calls and results, as Claude Code does.
+5. Tests: this question (with a time budget); cancelling mid-question; the trace shown for a normal answer and for a decline.
+
+## Issue 10. Users can't reshape an answer: combined or each school, one year, a sum of years, or a trend
+
+**Attempts (live app, Dec 1)**
+- "number of computer science bachelor's degrees in all schools" → 44,376 (one year, all schools combined).
+- The same with "in the past 10 years" → spins indefinitely (see Issue 9).
+- What was wanted: a national trend, one point per year.
+
+**The general need (owner):** the app may give a first answer the user didn't want, but it must be able to revise it on request, along two dimensions:
+- **Schools:** one combined figure for the group, or broken down by school.
+- **Years:** one year, a total or average over several years, or a trend with one point per year.
+
+**Related:** Issue 7 (a group trend shows only the first and last year) is one case of this. The 44,376 is probably also low, because "computer science" maps only to CIP 11.07 (Issue 8); family 11 or the subjects list would count more.
+
+**Proposed fix (Part A of `docs/V3_PROPOSAL.md`, section 2.1)**
+1. The request states both dimensions explicitly every turn: `schools_shown` (combined or each school) and `years_shown` (one year, sum or average over the range, or one point per year). Defaults follow the conventions (a small named group in a trend shows each school; "from X through Y" or "past 10 years" means one point per year unless the user asks for a total or the change).
+2. With change A, a follow-up ("break it down by school", "show each year", "add them up", "average over those years") rewrites the complete request with only that dimension changed.
+3. "Interpreted as" names both, e.g. "All schools combined, one point per year, 2015-16 to 2024-25".
+4. Large national trends depend on the Issue 9 stability work (indexes, time limit).
+5. Tests: every combination of the two dimensions for one group, and the follow-ups that switch between them, in the conversation set.
