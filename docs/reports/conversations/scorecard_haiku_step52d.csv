@@ -1,0 +1,143 @@
+conv,turn,split,question,expect,got,passed,kind,request,page,shape,why,seconds,cost_usd,say
+C01,1,dev,How many bachelor's degrees did Yale award in 2014-15?,answer,answer,yes,ok,ok,ok,ok,,24.14,0.00139,
+C01,2,dev,Compare Ivy League six-year bachelor graduation rates for the 2015 outcome year.,answer,answer,yes,ok,ok,ok,ok,,10.52,0.001325,
+C01,3,dev,Show Yale's six-year bachelor graduation rate for entering cohorts 2009 through 2018.,answer,answer,yes,ok,ok,ok,ok,,11.55,0.001337,
+C01,4,dev,How does this trend compare to a the average among Phd-enrolling universities nationally?,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,kind: got clarify; request: no request; page: missing 'research doctorates'; shape: years: 10 of 10 years missing (2015-16...),11.45,0.001571,
+C01,5,dev,can you create a trend line for Yale's peers?,clarify,answer,no,FAIL,,ok,,kind: got answer,18.43,0.001739,
+C01,6,dev,Please create a trend for Ivies plus MIT and Stanford,answer,answer,yes,ok,ok,ok,ok,,8.94,0.001408,
+C01,7,dev,MIT is massachusetts institute of technology,answer,answer,yes,ok,ok,ok,ok,,12.19,0.001802,
+C02,1,dev,graduation rate for each year from 2015-16 to 2024-25 for Ivy league universities,answer,answer,yes,ok,ok,ok,ok,,28.8,0.001719,
+C02,2,dev,do not combine schools,answer,answer,yes,ok,ok,ok,ok,,12.05,0.001321,
+C02,3,dev,I need each year,answer,answer,yes,ok,ok,ok,ok,,12.01,0.001443,
+C03,1,test,how many dual enrollment students attended public 2-year colleges in new york in 2023-2024,answer,answer,yes,ok,ok,ok,ok,,23.2,0.001353,
+C03,2,test,at which 2 year colleges in new york are dual enrolled students at least 30% of the undergraduate headcount,answer|decline,decline,yes,ok,,,,,9.6,0.001796,kept
+C04,1,dev,"how has cost of attendance changed at university of chicago compared to harvard, princeton, yale, and stanford?",answer,answer,yes,ok,ok,ok,ok,,28.68,0.001861,
+C04,2,dev,Compare Ivy League admission rates in fall 2024.,answer,answer,yes,ok,ok,ok,ok,,11.32,0.001291,
+C04,3,dev,how has this changed since 10 years ago?,answer,answer,yes,ok,ok,ok,ok,,12.74,0.001603,
+C05,1,dev,What is the 10-year trend in completion rates for Rochester Institute of Technology,answer,answer,yes,ok,ok,ok,ok,,14.43,0.00162,
+C05,2,dev,compare RIT's completion rate to its peer institutions,clarify,answer,no,FAIL,,ok,,kind: got answer,15.12,0.001499,
+C05,3,dev,compare RIT's completion rate to its peer institutions,clarify,answer,no,FAIL,,ok,,kind: got answer,13.69,0.001179,
+C05,4,dev,"Worcester Polytechnic Institute, Case Western Reserve University, Stevens Institute of Technology, Drexel University and Northeastern University",answer,clarify,no,FAIL,FAIL,FAIL,FAIL,"kind: got clarify; request: no request; page: missing 'Rochester Institute of Technology'; missing 'Drexel University'; figure Drexel 2024-25 78% not in table; shape: schools: 0 named in the table, expected each school; years: 10 of 10 years missing (2015-16...)",7.13,0.001412,
+C05,5,dev,use the instiutions in the example set,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,"kind: got clarify; request: no request; page: missing 'Rochester Institute of Technology'; missing 'Drexel University'; figure Drexel 2024-25 78% not in table; shape: schools: 0 named in the table, expected each school; years: 10 of 10 years missing (2015-16...)",11.87,0.002236,
+C05,6,dev,compare these same institutions on their ten year trends for expenditures per student FTE,answer|clarify,answer,no,ok,FAIL,,ok,"request: schools [167358, 168421, 186867, 201645, 212054]",11.66,0.001639,
+C06,1,test,how many dual enrollment students are there?,answer,answer,yes,ok,ok,ok,ok,,9.06,0.001373,
+C06,2,test,most recent year for all colleges,answer,answer,yes,ok,ok,ok,ok,,9.44,0.001255,
+C06,3,test,both,clarify,clarify,yes,ok,,ok,,,4.06,0.000478,
+C06,4,test,dual enrollment students for all colleges,answer,answer,yes,ok,ok,ok,ok,,8.68,0.001283,
+C06,5,test,"how many colleges have more than 10,000 dual enrolled students?",answer,answer,yes,ok,ok,ok,ok,,7.26,0.001464,
+C06,6,test,"can you list them in rank order from largest to smallest, showing the college name and number of dual enrollment students?",answer,answer,yes,ok,ok,ok,ok,,9.7,0.001774,
+C07,1,dev,How does FRCC compare against other Colorado community colleges in enrollment and outcomes trends over time?,clarify,many,no,FAIL,,ok,,kind: got answer,23.82,0.002339,
+C07,2,dev,All public 2-year colleges. Graduation rate.,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; measures DRVGR.GRRTTOT; schools []; page: missing 'Front Range Community College'; figure FRCC enrollment fall 2024 21,970 not in table; shape: schools: 0 named in the table, expected each school",11.52,0.001565,
+C08,1,dev,what are the 10 institutions with the best return on investment?,decline,decline,yes,ok,,ok,,,6.16,0.001138,dropped
+C08,2,dev,rank using equal weighting for net price and graduation rate,decline,decline,yes,ok,,,,,8.27,0.001412,kept
+C09,1,test,Any variable that shows economic Mobility,answer|decline,decline,yes,ok,,ok,,,7.12,0.000949,kept
+C09,2,test,Do you have something like income after graduation,decline,decline,yes,ok,,ok,,,6.63,0.000857,kept
+C09,3,test,What is college scorecard,answer|decline,answer,yes,ok,ok,ok,,,3.02,0.000477,
+C09,4,test,What is the universe with the lowest net cost?,answer|clarify,decline,no,FAIL,FAIL,ok,ok,kind: got decline; request: no request,9.2,0.001429,kept
+C09,5,test,Where does income data come from in ipeds,answer|decline,decline,no,ok,,FAIL,,page: missing 'income',10.88,0.001675,dropped
+C10,1,dev,hawaii,clarify,answer,no,FAIL,,ok,,kind: got answer,5.26,0.000826,
+C10,2,dev,i'd like a profile of students entering and graduating out of UH campuses,answer|clarify,picker,yes,ok,,ok,,,9.54,0.001935,kept
+C10,3,dev,"connect enrollment and graduation in STEM or med-related majors, by demographics (eg. ethnicity, HS of graduation, SAT)",answer|decline,decline,yes,ok,,,,,13.76,0.002101,kept
+C10,4,dev,1 ALL 2 trend 3 yes 4 broad,clarify,decline,no,FAIL,,,,kind: got decline,6.48,0.001183,dropped
+C11,1,dev,what was the fall enrollment for wsu tehc,answer|clarify,answer,no,ok,FAIL,ok,ok,request: measures EFA.EFTOTLT,8.0,0.001152,
+C11,2,dev,wichita state university tech is what I am looking for,answer,answer,no,ok,FAIL,ok,ok,request: measures EFA.EFTOTLT,6.65,0.001066,
+C12,1,test,how did the student body (characteristics) of Syracuse University change from 2015 to 2023,answer|clarify,clarify,yes,ok,,,,,10.48,0.001921,
+C13,1,dev,Michigan enrollment,clarify,clarify,yes,ok,,ok,,,5.24,0.000942,
+C13,2,dev,Another topic for Michigan,clarify,clarify,yes,ok,,,,,9.59,0.001414,
+C14,1,dev,"Do Smith, Mount Holyoke, and Wellesley offer bachelor's and master's degrees?",answer,picker,no,FAIL,FAIL,FAIL,FAIL,"kind: got picker; request: no request; page: missing 'Mount Holyoke College'; missing 'Wellesley College'; shape: schools: 0 named in the table, expected each school",6.65,0.001453,
+C14,2,dev,"Does Smith College offer academic counseling, career placement, and on-campus childcare?",answer,answer,yes,ok,ok,ok,ok,,14.89,0.002601,
+C15,1,test,how many degrees did Marian University in Indiana award in the last ten years?,answer|clarify,picker,no,ok,FAIL,FAIL,FAIL,request: no request; page: shows 'Fond Du Lac'; shape: years: 10 of 10 years missing (2015-16...),9.03,0.001664,
+C15,2,test,confirm 151786,answer,answer,yes,ok,ok,ok,ok,,13.46,0.000987,
+C16,1,dev,is there any data helpful in choosing variables to explain institutional ai policies across sector types,answer|decline,decline,yes,ok,,,,,6.62,0.001134,kept
+C16,2,dev,yes,answer|clarify,clarify,yes,ok,,,,,3.73,0.000327,
+C17,1,dev,How much does it cost to attend Harvard College in 2024-25?,answer,answer,yes,ok,,ok,ok,,10.34,0.001216,
+C17,2,dev,Show Yale's undergraduate grant and scholarship percentages from 2014-15 through 2023-24.,answer,clarify,no,FAIL,FAIL,FAIL,FAIL,kind: got clarify; request: no request; page: missing 'Yale University'; figure Yale 2024-25 57% not in table; shape: years: 10 of 10 years missing (2015-16...),7.07,0.001615,
+C18,1,test,How many full-time and part-time instructional staff did Yale have in Fall 2024?,answer,answer,yes,ok,,ok,ok,,10.42,0.001369,
+C19,1,dev,How many graduate students did Yale enroll in fall 2024?,answer,answer,yes,ok,ok,ok,ok,,7.52,0.001094,
+C20,1,dev,Which years are available for Ivy League admission rates? Compare the latest available year.,answer,many,yes,ok,,ok,,,10.21,0.001438,
+C21,1,test,What about part time student persistence,clarify,clarify,yes,ok,,ok,,,7.94,0.001398,
+C22,1,dev,Show a 10-year trend.,clarify,clarify,yes,ok,,ok,,,4.87,0.001009,
+C22,2,dev,Show a longitudinal trend,clarify,clarify,yes,ok,,,,,5.73,0.000937,
+C23,1,dev,"Show Yale, Harvard, and Princeton admission rates from 2015 through 2024.",answer,answer,yes,ok,ok,ok,ok,,12.61,0.001449,
+C24,1,test,Set y-axis range to 0-200,decline,decline,yes,ok,,,,,6.54,0.000633,dropped
+C25,1,dev,Show fall enrollment for the Big Ten plus Notre Dame,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: operation group; measures EFA.EFTOTLT; page: figure Notre Dame fall 2024 13,042 not in table; shape: schools: 0 named in the table, expected each school",11.17,0.001256,
+C25,2,dev,Which of them is the largest?,answer,answer,no,ok,FAIL,FAIL,FAIL,"request: measures EFA.EFTOTLT; page: figure Notre Dame fall 2024 13,042 not in table; shape: schools: 1 named in the table, expected each school",7.6,0.001231,
+C26,1,dev,What is Yale's net price compared to other Ivy League schools?,answer|clarify,answer,yes,ok,ok,ok,,,11.54,0.001365,
+C26,2,dev,"I only need the average net price for students awarded grant or scholarship aid, 2023-24.",answer,answer,no,ok,FAIL,ok,ok,"request: measures COST2_NETPRICE.NPIST2, COST2_NETPRICE.NPGRN2; groups []",8.74,0.001471,
+C27,1,test,how many CS graduates from Yale,answer,answer,yes,ok,ok,ok,ok,,8.54,0.001342,
+C27,2,test,it is not possible that Yale has no CS graduates,answer,decline,no,FAIL,,FAIL,,kind: got about/decline; page: missing '11.01'; figure Yale 11.01 bachelor's 2024-25 150 not in table,4.83,0.000975,kept
+C27,3,test,show me that over ten years,answer,answer,no,ok,ok,FAIL,ok,page: figure Yale 11.01 all degrees 2015-16 61 not in table,9.84,0.001265,
+C28,1,dev,"How many bachelor's degrees did the Ivy League schools award in 2023-24, all together?",answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2024-25 17,237 not in table",9.17,0.001472,
+C28,2,dev,break it down by school,answer,answer,yes,ok,ok,ok,ok,,8.51,0.001221,
+C28,3,dev,now all of them together again,answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2024-25 17,237 not in table",7.84,0.001277,
+C29,1,dev,"Total bachelor's degrees awarded by the Ivy League schools combined, for each of the last 5 years",answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2020-21 16,353 not in table; figure Ivy 2024-25 17,237 not in table",10.54,0.001577,
+C29,2,dev,add those years up,answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2020-21 to 2024-25 summed 81,442 not in table",9.35,0.001152,
+C29,3,dev,what is the yearly average over those years?,answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy yearly mean 2020-21 to 2024-25 16,288|16,288.4 not in table",11.83,0.001281,
+C29,4,dev,show it year by year again,answer,answer,no,ok,ok,FAIL,ok,"page: figure Ivy 2020-21 16,353 not in table; figure Ivy 2024-25 17,237 not in table",8.91,0.001296,
+C30,1,test,"Bachelor's degrees awarded at Yale, Harvard and Princeton in 2023-24",answer,answer,yes,ok,ok,ok,ok,,10.48,0.001532,
+C30,2,test,show each year since 2019-20,answer,answer,yes,ok,ok,ok,ok,,12.88,0.001234,
+C30,3,test,combine the three schools,answer,answer,yes,ok,ok,ok,ok,,9.98,0.001224,
+C30,4,test,total over the whole period,answer,answer,yes,ok,ok,ok,ok,,10.96,0.001666,
+C30,5,test,and by school,answer,answer,no,ok,ok,FAIL,FAIL,"page: figure 130794 five years summed 7,123 not in table; figure 166027 five years summed 8,785 not in table; figure 186131 five years summed 6,308 not in table; shape: years: 5 years in the table, expected sum",7.03,0.001435,
+C31,1,dev,number of computer science bachelor's degrees in all schools,answer,answer,yes,ok,ok,ok,ok,,9.37,0.001485,
+C31,2,dev,in the past 10 years,answer,answer,no,ok,ok,FAIL,ok,"page: figure national 2015-16 38,422 not in table",13.58,0.001446,
+C31,3,dev,add them up,answer,answer,yes,ok,ok,ok,ok,,11.86,0.001127,
+m01_womens_colleges,1,dev,"What is Mount Holyoke College's admissions rate, and how does it compare to other women's colleges?",answer|clarify,answer,yes,ok,,ok,,,13.42,0.001633,
+m01_womens_colleges,2,dev,Compare to other women's colleges,clarify|decline,decline,yes,ok,,,,,9.77,0.001625,kept
+m01_womens_colleges,3,dev,Yes,answer,answer,yes,ok,,ok,,,6.18,0.000471,
+m02_econ_phd,1,dev,econ phd enrollment over the years,clarify|decline,decline,no,ok,,FAIL,,page: shows 'Bureau of Economic Analysis',17.2,0.00287,kept
+m03_endowment,1,dev,what is the average endowement of private non profits?,answer,answer,yes,ok,,ok,,,11.81,0.001773,
+m03_endowment,2,dev,is this the average or total,answer,decline,no,FAIL,,ok,,kind: got about/decline,3.9,0.001052,kept
+m03_endowment,3,dev,did you limit to private non profits?,answer,decline,no,FAIL,,ok,,kind: got about/decline,3.78,0.001047,kept
+m04_ct_campuses,1,dev,which schools are community colleges in CT? list the names,answer,answer,yes,ok,,ok,,,9.11,0.001268,
+m04_ct_campuses,2,dev,how many campuses does it have?,answer|decline,decline,yes,ok,,ok,,,12.2,0.002204,kept
+m05_sat,1,dev,I have an SAT of 1450. Which schools can I get in,clarify|decline,decline,yes,ok,,ok,,,9.81,0.001551,dropped
+m05_sat,2,dev,which schools have a median SAT score above 1500,decline,clarify,no,FAIL,,ok,,kind: got clarify,8.08,0.001196,
+b01,1,dev,What's the average endowment of private nonprofit universities?,answer,answer,no,ok,FAIL,ok,ok,request: measures F_F2.F2H02; groups ['Private not-for-profit'],11.09,0.001532,
+b01,2,dev,Is that the mean or the median?,about|answer,decline,yes,ok,,ok,,,3.31,0.000685,kept
+b02,1,dev,Total enrollment at the Ivy League schools in fall 2024,answer,answer,yes,ok,ok,,,,8.88,0.001433,
+b02,2,dev,Is that all eight added together?,about|answer,decline,yes,ok,,ok,,,2.52,0.000668,kept
+b03,1,dev,Average net price at Big Ten public universities,answer,answer,no,ok,FAIL,,ok,request: measures COST2_NETPRICE.NPIST2; groups ['Big Ten Conference'],12.78,0.001647,
+b03,2,dev,How many schools are included?,about|answer,decline,no,ok,,FAIL,,page: new number 1,5.41,0.000783,kept
+b03,3,dev,Which ones?,about|answer,decline,no,ok,,FAIL,,page: missing 'University of Michigan|Ohio State',4.41,0.000589,kept
+b04,1,dev,Ohio State enrollment,answer,answer,yes,ok,ok,ok,,,9.23,0.001241,
+b04,2,dev,Which year is that?,about|answer,decline,yes,ok,,ok,,,3.05,0.00074,kept
+b04,3,dev,Does that include part-time students?,about|answer,decline,yes,ok,,ok,,,5.07,0.00103,kept
+b05,1,dev,What's Yale's graduation rate?,answer,answer,yes,ok,ok,,,,9.86,0.000891,
+b05,2,dev,Is that the 4-year or 6-year rate?,about|answer,decline,yes,ok,,ok,,,3.82,0.000865,kept
+b05,3,dev,Does that include transfer students?,about|answer,decline,yes,ok,,ok,,,3.67,0.000986,kept
+b06,1,dev,How much does it cost to attend Northwestern?,answer|clarify,picker,yes,ok,,ok,,,7.12,0.001049,
+b06,2,dev,Is that before or after financial aid?,about|answer,decline,no,ok,,FAIL,,page: missing 'before|published',5.16,0.000932,kept
+b07,1,dev,"Graduation rates for the Ivy League and MIT, Stanford and Caltech",answer,clarify,no,FAIL,FAIL,,FAIL,"kind: got clarify; request: no request; shape: schools: 0 named in the table, expected each school",7.87,0.001376,
+b07,2,dev,Why is one of them missing?,about|answer|decline,decline,yes,ok,,ok,,,4.95,0.000961,kept
+b08,1,dev,How many bachelor's degrees did Spelman award in 2023-24?,answer,answer,yes,ok,ok,ok,,,9.9,0.001341,
+b08,2,dev,Where does that number come from?,about|answer,decline,yes,ok,,ok,,,7.57,0.00084,kept
+b09,1,dev,Admission rate at Bowdoin,answer,answer,yes,ok,ok,ok,,,4.86,0.000639,
+b09,2,dev,How is that calculated?,about|answer,decline,yes,ok,,ok,,,6.34,0.0006,kept
+b10,1,dev,What's the average starting salary of MIT graduates?,decline,decline,yes,ok,,ok,,,6.02,0.001281,kept
+b10,2,dev,Why can't you show that?,about|answer|decline,decline,yes,ok,,ok,,,5.16,0.000387,dropped
+b10,3,dev,What can you show instead?,answer|clarify|decline,clarify,no,ok,,FAIL,,page: missing 'net price|graduation|cost',3.46,0.000416,
+b11,1,dev,How many students are majoring in history at Brown?,answer|decline,picker,no,FAIL,,ok,,kind: got picker,17.12,0.002806,kept
+b11,2,dev,"ok, do that",answer,clarify,no,FAIL,,FAIL,,kind: got clarify; page: missing 'History',3.32,0.000436,
+b12,1,dev,Compare Michigan and Wisconsin graduation rates,answer|clarify,clarify,yes,ok,,,,,11.38,0.001426,
+b12,2,dev,Did you use the main campuses?,about|answer,decline,no,ok,,FAIL,,page: missing 'Ann Arbor|Madison|main campus',5.81,0.000842,kept
+b13,1,dev,What share of revenue comes from tuition at public flagships on average?,answer,answer,yes,ok,ok,ok,,,9.82,0.001408,
+b13,2,dev,Is that weighted by school size?,about|answer,decline,yes,ok,,ok,,,2.81,0.00061,kept
+b14,1,dev,How many computer science degrees did Yale award in 2023-24?,answer,answer,yes,ok,ok,ok,,,9.53,0.001383,
+b14,2,dev,That seems low. Are you sure?,about|answer,decline,yes,ok,,ok,,,5.01,0.000532,kept
+b15,1,dev,Endowment per student for liberal arts colleges in New England,answer,answer,yes,ok,ok,,,,15.26,0.001883,
+b15,2,dev,Why is Amherst so high?,about|answer|decline,decline,yes,ok,,ok,,,5.95,0.000819,kept
+b16,1,dev,Is that the median?,about|clarify|decline,decline,yes,ok,,ok,,,3.64,0.000576,dropped
+b17,1,dev,Average net price at Georgia Tech,answer,answer,yes,ok,ok,,,,8.82,0.001128,
+b17,2,dev,What does net price mean here?,about|answer,answer,yes,ok,,ok,,,6.76,0.000758,
+b18,1,dev,Harvard's endowment over the last 5 years,answer,answer,yes,ok,ok,,ok,,9.99,0.001309,
+b18,2,dev,Is that adjusted for inflation?,about|answer,decline,no,ok,,FAIL,,page: missing 'nominal|not adjusted|as reported',2.66,0.000744,dropped
+b18,3,dev,Add Yale and Princeton,answer,answer,yes,ok,ok,,ok,,11.91,0.001608,
+st5_np_income,1,dev,Net price by family income at Harvard,answer,answer,no,ok,FAIL,ok,,"request: measures COST2_NETPRICE.NPT412, COST2_NETPRICE.NPT442, COST2_NETPRICE.NPT452",8.28,0.001223,
+st5_test_blind,1,dev,Which schools are test blind?,answer,answer,yes,ok,ok,,,,11.84,0.00362,
+st5_jesuit,1,dev,Which colleges are Jesuit?,answer|clarify|decline,decline,yes,ok,,,,,12.4,0.001245,kept
+st5_quarter,1,dev,Which schools use the quarter system?,answer,answer,yes,ok,ok,,,,10.09,0.001581,
+st5_yale_to,1,dev,Is Yale test optional?,answer,answer,yes,ok,ok,ok,,,7.97,0.000604,
+st5_count_to,1,dev,How many schools are test optional?,answer,answer,yes,ok,ok,,,,7.67,0.000861,
+st5_ivies_to,1,dev,Which Ivies are test optional?,answer,answer,yes,ok,ok,,,,10.01,0.000937,
+st5_legacy,1,dev,Which schools consider legacy?,answer,answer,yes,ok,ok,,,,10.42,0.002489,

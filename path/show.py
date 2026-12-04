@@ -50,8 +50,11 @@ def interpreted(plan):
             periods = [(" and " if plan["trend"]["change"] else " to ").join(dict.fromkeys(ends))]
     if periods:
         text += f" ({'; '.join(periods)})"
-    for c in plan["conditions"]:
-        text += f"; where {c['measure']['name']} {c['comparison']} {c['value']}"
+    for c in plan["conditions"]:                        # a code: its IPEDS category and the year (step 5.2)
+        text += (f"; where {c['measure']['name']} {'is' if c['comparison'] == '=' else 'is not'} "
+                 f"\"{c['label']}\" (IPEDS code {c['value']}, {c['measure'].get('period') or 'latest year'})"
+                 if c.get("label") and c["comparison"] in ("=", "!=") else
+                 f"; where {c['measure']['name']} {c['comparison']} {c['value']}")
     return ". ".join([text] + [s.rstrip(".") for s in plan["statements"] if s]) + "."
 
 

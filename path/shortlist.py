@@ -20,6 +20,11 @@ PER_TABLE = 5                       # at most this many of the set-up measures f
 SOFT_CAP = 2                        # ... a further one scores at least this many times the next measure from another table
 NAME_WEIGHT = 3                     # a match in a measure's name or synonyms counts this many times one in its table title
                                     # or description
+LABEL_WEIGHT = 0.5                  # a match in one of a coded measure's code labels ("Test Blind", "Quarter") counts half
+LABELS_UP_TO = 100                  # code labels are searched only for measures with at most this many (so counties, CBSAs,
+                                    # system names and conferences do not match every school's name)
+CODES_UP_TO = 15                    # a coded school characteristic with at most this many codes shows them on the shortlist;
+                                    # longer lists (state, Carnegie, conference, system) are places and groups (owner, 5.2)
 LIMITS = {"measures": 60, "terms": 5, "schools": 10, "groups": 15, "rows": 15, "sets": 8, "outside": 3,
           "concepts": 3, "glossary": 3}
 ROWS_PER_TABLE = 6                  # category rows searched within each shortlisted multi-row table
@@ -134,14 +139,16 @@ def best(scores, limit):
 class FieldBM25:
     """BM25 over two fields: a match in the main field (name and synonyms) counts NAME_WEIGHT times a match in the
     context field (the table's title and the description), so a table title helps choose the table without lifting
-    every measure in it equally."""
+    every measure in it equally. Measures add a third field, their code labels, at LABEL_WEIGHT (step 5.1)."""
     def __init__(self, docs, idf, main_b=0.75):
-        self.main = BM25([(k, main) for k, main, _ in docs], idf, b=main_b)
-        self.context = BM25([(k, context) for k, _, context in docs], idf)
+        self.main = BM25([(x[0], x[1]) for x in docs], idf, b=main_b)
+        self.context = BM25([(x[0], x[2]) for x in docs], idf)
+        self.labels = BM25([(x[0], x[3]) for x in docs if len(x) > 3 and x[3]], idf)
 
     def scores(self, text):
-        main, context = self.main.scores(text), self.context.scores(text)
-        return {k: NAME_WEIGHT * main.get(k, 0) + context.get(k, 0) for k in main.keys() | context.keys()}
+        main, context, labels = self.main.scores(text), self.context.scores(text), self.labels.scores(text)
+        return {k: NAME_WEIGHT * main.get(k, 0) + context.get(k, 0) + LABEL_WEIGHT * labels.get(k, 0)
+                for k in main.keys() | context.keys() | labels.keys()}
 
     def search(self, text, limit):
         return best(self.scores(text), limit)
@@ -177,24 +184,38 @@ def build_index(db):
     except sqlite3.OperationalError:            # a database built before measure_years existed
         spans = {}
     category = {(t, c.upper()) for t, c in q("SELECT DISTINCT \"table\", \"column\" FROM dict_category_codes WHERE in_latest = 'yes'")}
-    for t, v, title, desc, plain, shown, syn, first, unit, period, per_school in q(
+    try:                                        # tables whose measures are never listed (terms.csv setting, step 5.1)
+        off = {x.strip().upper() for x in (q("SELECT condition FROM dict_terms WHERE term = 'tables kept off the shortlist' "
+                                             "AND status = 'in use'") or [("",)])[0][0].split(";") if x.strip()}
+    except sqlite3.OperationalError:
+        off = set()
+    codes = code_labels(q, latest)
+    for t, v, title, desc, plain, shown, syn, first, unit, period, per_school, own_column in q(
             'SELECT "table", variable, title, long_description, plain_name, shown_name, synonyms, in_first_version, unit, '
-            "period, rows_per_school FROM dict_measures"):
+            "period, rows_per_school, own_column FROM dict_measures"):
         if (t, v.upper()) in category:          # a category column picks rows (shown with its table's measures),
             continue                            # never a figure, so it is not a measure on the shortlist
         name = shown or plain or title          # shown to the model: "subject: title" where titles are shared; the
         own = plain or title                    # search reads the measure's own name, so the subject adds no words
         measures[f"{t}.{v}"] = dict(id=f"{t}.{v}", name=name, table=t, unit=unit, period=fill_years(period, latest) or periods.get(t),
                                     set_up=first == "yes", many_rows=(per_school or "").startswith("many"),
-                                    main=f"{own} {syn or ''}", context=f"{titles.get(t, '')} {(desc or '')[:300]}")
-        measures[f"{t}.{v}"]["text"] = measures[f"{t}.{v}"]["main"] + " " + measures[f"{t}.{v}"]["context"]
+                                    main=f"{own} {syn or ''}", context=f"{titles.get(t, '')} {(desc or '')[:300]}",
+                                    labels=" ".join(l for _, l in codes.get((t, v.upper()), []))
+                                    if len(codes.get((t, v.upper()), [])) <= LABELS_UP_TO else "", off=t.upper() in off,
+                                    all_codes=codes.get((t, v.upper())) if unit == "coded" and not
+                                    (per_school or "").startswith("many") and len(codes.get((t, v.upper()), [])) <= CODES_UP_TO
+                                    else None)          # codes of school characteristics only: a many-row table's coded
+                                    # columns lay out its rows (owner decisions of 2026-12-03 and 2026-12-04)
+        if own_column and own_column.upper() != f"{t}.{v}".upper():   # an earlier-year copy: listed as its own column
+            measures[f"{t}.{v}"]["own"] = own_column
+        measures[f"{t}.{v}"]["text"] = " ".join(measures[f"{t}.{v}"][f] for f in ("main", "context", "labels"))
         if f"{t}.{v}" in spans:                 # set up or not, a variable IPEDS no longer collects
             a, b = spans[f"{t}.{v}"]
             measures[f"{t}.{v}"].update(retired=f"{then(a)} to {then(b)}", period=None)
     for rate, syn in q("SELECT rate, MAX(synonyms) FROM dict_rates WHERE rate_measure IS NULL GROUP BY rate"):
         measures[f"rate:{rate}"] = dict(id=f"rate:{rate}", name=rate, table=None, unit="computed from counts",
                                         period=None, set_up=True, many_rows=False, main=f"{rate} {syn or ''}", context="",
-                                        text=f"{rate} {syn or ''}")
+                                        labels="", text=f"{rate} {syn or ''}")
     terms = {}
     try:                                        # readings used only when asked (owner decision 2026-11-25)
         only = {(t, r) for t, r in q("SELECT term, reading FROM dict_terms WHERE only_when_asked = 'yes'")}
@@ -272,7 +293,12 @@ def build_index(db):
     own_idf = rarity([e["text"] for _, entries in explain for e in entries.values()])
     for kind, entries in explain:
         index[kind] = (BM25([(k, e["text"]) for k, e in entries.items()], own_idf), entries)
-    index["measures"] = (FieldBM25([(k, e["main"], e["context"]) for k, e in measures.items()], idf), measures)
+    index["measures"] = (FieldBM25([(k, e["main"], e["context"], e["labels"]) for k, e in measures.items()
+                                    if not e.get("off")], idf), measures)
+    owns = {e["id"].upper(): e["id"] for e in measures.values()}
+    for e in measures.values():                 # an earlier-year copy's own column, by its ID as the index spells it
+        if e.get("own"):
+            e["own"] = owns.get(e["own"].upper())
     index["groups"] = (GroupSearch([(k, e["main"], e["context"]) for k, e in groups.items()], idf), groups)
     families(measures, q)
     support = {}
@@ -327,7 +353,7 @@ def _get_index(db, db_path):
 
 
 def public(entry):
-    return {k: v for k, v in entry.items() if k not in ("text", "level")}
+    return {k: v for k, v in entry.items() if k not in ("text", "level", "labels", "off", "own", "all_codes")}
 
 
 def shortlist(question, db_path, carried=()):
@@ -360,6 +386,11 @@ def shortlist(question, db_path, carried=()):
 
     entries = index["measures"][1]
     score = index["measures"][0].scores(question)
+    for k in [k for k in found["measures"] if entries[k].get("own")]:   # earlier-year copies: one entry, the release's
+        own = entries[k]["own"]                                       # own column, at the best of their scores (the
+        score[own] = max(score.get(own, 0), score[k])                 # request's year picks the column, as before)
+        found["measures"].pop(k)
+        found["measures"][own] = entries[own]
     ranked = sorted(found["measures"], key=lambda k: (-score.get(k, 0), entries[k].get("subgroup") is not None))
     per_table, set_up, held_back = Counter(), [], []
     kept, variants = {}, {}                     # near-duplicates (families): the best one, and the others' subgroups
@@ -426,6 +457,9 @@ def shortlist(question, db_path, carried=()):
         detailed = index["detailed"].get(mid)
         if detailed and detailed in entries:
             measures.setdefault(detailed, entries[detailed])
+    for k in [k for k in measures if entries[k].get("own")]:   # year copies a term or a table brought in: their own
+        measures.setdefault(entries[k]["own"], entries[entries[k]["own"]])   # column instead (step 5.1)
+        del measures[k]
     tables = {m["table"] for m in measures.values()}
     bm25, rows = index["rows"]
     scores = bm25.scores(question)
@@ -444,10 +478,32 @@ def shortlist(question, db_path, carried=()):
             found["sets"].setdefault(key, s)
     found["rows"] = dict(sorted(found["rows"].items(), key=lambda kv: kv[1]["level"] != "subject"))   # a subject before
                                                                                      # the series it adds up (P4)
-    found["measures"] = dict(sorted(measures.items(), key=lambda kv: bool(kv[1].get("retired"))))  # retired last
+    found["measures"] = {k: with_codes(v) for k, v in
+                         sorted(measures.items(), key=lambda kv: bool(kv[1].get("retired")))}   # retired last
     short = tag({kind: [public(e) for e in found[kind].values()] for kind in LIMITS}, index)
     short["either"] = either
     return short
+
+
+def code_labels(q, year):
+    """{(table, COLUMN): [(code, label)]}: the codebook labels of each coded column in the latest release, without the
+    missing-value codes (special_codes.csv)."""
+    try:
+        special = {c for (c,) in q("SELECT DISTINCT code FROM dict_special_codes")}
+        rows = q('SELECT local_table, "column", code, label FROM value_labels WHERE year = (SELECT MAX(year) FROM '
+                 f'value_labels WHERE year <= {int(year)}) ORDER BY rowid')
+    except sqlite3.OperationalError:            # a database without the codebook labels
+        return {}
+    out = {}
+    for t, c, code, label in rows:
+        if str(code) not in special and label:
+            out.setdefault((t, c.upper()), []).append((str(code), label))
+    return out
+
+
+def with_codes(m):
+    """A coded school characteristic as listed (step 5.2): its codes, in the codebook's order."""
+    return dict(m, codes=[f"{c} {l}" for c, l in m["all_codes"]]) if m.get("all_codes") else m
 
 
 STOPWORDS = {"the", "of", "at", "in", "and", "a", "an", "for", "university", "college"}

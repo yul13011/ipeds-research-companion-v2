@@ -182,7 +182,9 @@ class Interpret(unittest.TestCase):
         self.assertIn("Percent admitted, total", seen["text"])
         self.assertNotIn("DRVADM.DVADM01", seen["text"])                   # tags, not IDs
         self.assertEqual(seen["schema"], rq.REPLY_SCHEMA)                  # the same shape for every question
-        self.assertLess(meta["prompt_words"], 2500)
+        # the instructions' strict cap (owner decision 2026-12-03); the shortlist is measured across runs instead
+        # (scripts/prompt_size.py), never on one question
+        self.assertLessEqual(len(interpret.INSTRUCTIONS.split()), interpret.INSTRUCTION_WORDS)
         self.assertAlmostEqual(meta["cost_usd"], (1000 * 0.10 + 100 * 0.50) / 1e6)
 
 

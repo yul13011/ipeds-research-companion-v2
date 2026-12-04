@@ -11,6 +11,7 @@ import re
 import time
 
 import config
+from path.shortlist import PREFIX
 
 INSTRUCTIONS = """You write a short, neutral summary of a table of U.S. college data (IPEDS) for the person who asked.
 Write two or three plain sentences. Use only numbers that appear in the table or its notes, written as they appear
@@ -63,15 +64,22 @@ def numbers_check(text, sources):
     return missing
 
 
+TAG = r"\b(?:" + "|".join(sorted(set(PREFIX.values()) | {"T"})) + r")\d+\b"   # a shortlist tag, as tag() writes it
+
+
 def check_say(text, from_tags, unknown, sources):
     """Change B (owner decision 2026-12-02): the model's short reply, kept only if every number in it is in `sources`
     (the last answer, and this one) and, when it says anything about IPEDS, it names an outside-IPEDS row, concept or
-    glossary entry from the shortlist in say_from. Returns (text or None, why it was dropped or None)."""
+    glossary entry from the shortlist in say_from, and it names no internal shortlist tag ("G1", "M3": owner decision
+    2026-12-04). Returns (text or None, why it was dropped or None)."""
     if not text:
         return None, None
     missing = numbers_check(text, sources)
     if missing:
         return None, "numbers not in the answer: " + ", ".join(missing)
+    tags = re.findall(TAG, text)
+    if tags:
+        return None, "internal tags in the reply: " + ", ".join(dict.fromkeys(tags))
     if unknown:
         return None, "say_from tags not on the shortlist: " + ", ".join(unknown)
     if "IPEDS" in text and not from_tags:

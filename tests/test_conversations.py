@@ -31,9 +31,9 @@ def row(**k):
 class TheSet(unittest.TestCase):
     def test_shape_of_the_set(self):
         convs = {r["conv"] for r in SET}
-        self.assertEqual(len(convs), 115)       # conversations: 31 test set, 5 manual-testing, 31 finance, 30 coverage (2026-12-01),
-                                                # 18 "about" (P4, 2026-12-02)
-        self.assertEqual(len(SET), 207)
+        self.assertEqual(len(convs), 123)       # conversations: 31 test set, 5 manual-testing, 31 finance, 30 coverage (2026-12-01),
+                                                # 18 "about" (P4, 2026-12-02), 8 step 5 (st5_, 2026-12-03)
+        self.assertEqual(len(SET), 215)
         self.assertEqual(len({r["conv"] for r in SET if r["source"] == "conversation"}), 31)
         test = {r["conv"] for r in SET if r["split"] == "test"}
         self.assertEqual(len(test), 10)                                    # about a third held back
@@ -218,5 +218,5 @@ class DerivedColumns(unittest.TestCase):
                 self.assertEqual(r["is_correct"], "", r["id"])
             if r["source"] in ("conversation", "manual"):
                 self.assertNotIn("ask", r["expect"].split("|"), r["id"])
-        self.assertEqual(sum(r["source"] == "manual" and r["status"] in ("approved", "tested") for r in rows), 11)
+        self.assertEqual(sum(r["source"] == "manual" and r["status"] in ("approved", "tested") for r in rows), 19)   # 11 manual-testing rows, 8 step 5 rows (st5_)
         self.assertEqual(len([c for c in evaluation.conversations() if c["conv"].startswith("m0")]), 11)   # run from step 3 on

@@ -153,7 +153,8 @@ def render(short, question, searches=None, searches_left=0, turns=(), offers=())
                        for c in m.get("categories", []))
         also = (f" | also by subgroup, not listed (search for one if asked): {', '.join(m['variants'][:12])}"
                 if m.get("variants") else "")
-        rows.append(f"  {m['tag']} | {m['name']} | {m['period'] or ''} | {m['unit'] or ''}{cats}{b}{also}{flag}")
+        codes = f" | codes: {'; '.join(m['codes'])}" if m.get("codes") else ""
+        rows.append(f"  {m['tag']} | {m['name']} | {m['period'] or ''} | {m['unit'] or ''}{codes}{cats}{b}{also}{flag}")
     section("measures", ["Measures (tag | name | period | unit):"] + rows)
     rows = []
     for t in short["terms"]:
@@ -206,6 +207,9 @@ def check(reply):
 
 
 MAX_SEARCHES = 2                    # the model's own searches per question (owner decision, 2026-11-24)
+INSTRUCTION_WORDS = 1520            # the prompt's two limits (owner decision 2026-12-03, replacing the one 2,500-word limit):
+                                    # the instructions, strictly (tests/test_path.py); and the shortlist, measured across
+SHORTLIST_FLAG_90TH = 4000          # each run's questions: flagged when its 90th percentile passes this (scripts/prompt_size.py)
 
 
 RETRY_WAIT = 2.0                                    # seconds before the one retry after an API failure

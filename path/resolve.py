@@ -513,7 +513,8 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
         same = [x for x in plan["conditions"] if x["measure"]["id"] == condition["id"] and x["comparison"] == c["comparison"]
                 and x["value"] == c["value"]]
         if not same:                                    # one condition per form, paired into one, is one condition
-            plan["conditions"].append(dict(measure=condition, comparison=c["comparison"], value=c["value"]))
+            plan["conditions"].append(dict(measure=condition, comparison=c["comparison"], value=c["value"],
+                                           label=code_label(d, condition, c["value"])))
     covered = plan["members"] if plan["members"] is not None else {s["id"] for s in plan["schools"]}
     for m in plan["measures"] + [c["measure"] for c in plan["conditions"]]:
         m["period"] = cohort_period(m, covered, d) or m["period"]
@@ -1004,6 +1005,15 @@ def explanations(request, d):
                 out.append(say(d, "explanation glossary", name=x["key"], text=row[0], edition=row[1]) +
                            (" " + say(d, "explanation convention", text=own[0]) if own else ""))
     return out
+
+
+def code_label(d, m, value):
+    """A coded measure's condition value as IPEDS labels it in the release's year (step 5.2), or None."""
+    if m.get("unit") != "coded" or not m.get("column"):
+        return None
+    row = d.one('SELECT label FROM value_labels WHERE local_table=? AND "column"=? AND code=? ORDER BY year = ? DESC, '
+                "year DESC", m["table"], m["column"].upper(), str(value).strip(), d.year)
+    return row[0] if row else None
 
 
 def own_columns(request, d):

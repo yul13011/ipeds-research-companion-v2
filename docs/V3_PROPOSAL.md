@@ -142,6 +142,29 @@ These gaps exist whatever the architecture, and the issues showed them:
 
 *D. Report:* a table for A (family; breakdown result; range result; categories lost; cause), the findings for B, and a recommendation: which designs go into step 5, in what order, and whether one general mechanism covers the families. Test each proposed design against the test-optional, net-price-by-income and coverage questions. Stop for review.
 
+**Step 5 build plan, re-scoped for the MCP route** (owner, Dec 3, 2026). The diagnosis (`docs/reports/PART_A_STEP5_DIAGNOSIS.md`) found that the data step already answers the test-optional questions (1,058 test-optional schools; 7 of 8 Ivies, Harvard reporting "required" for fall 2024); the model fails because it never sees a coded measure's codes. With the MCP server and version 3 ahead (section 13.1), step 5 is sorted by one rule: **the LLM can solve vocabulary, but not definitions, calculations, or facts IPEDS doesn't hold.** Whatever involves a definition or a calculation must live in the shared tools, because on the MCP route Claude's reply never passes a grounding check.
+
+| Part | What | Status |
+| --- | --- | --- |
+| **5.1** Shortlist tidying (code only) | Fold earlier-year copies of a measure into one entry; keep the 134 admin variables (response status, imputation method) off the shortlist; index code labels (`value_labels`) at low weight | **Keep:** the tools must return the right data for both front doors |
+| **5.2** Codes to the model (code only) | Show each coded measure's codes when it is shortlisted; "Interpreted as" names the exact IPEDS category and the year | **Keep:** fixes test optional, legacy, open admission, housing, calendar |
+| **5.3** Named category sets | Income bands, cohorts, residency × living arrangement, function × type, race and gender rates; the weighted net price (same-population weights only) | **Keep:** shared tool logic |
+| **5.4** Everyday words | Reviewed words for finance by function, Outcome Measures, scholarships | **Deferred:** Claude knows this vocabulary and can search several times. Test first whether it finds these through the MCP prototype; build only if it doesn't, or for version 2's single-shortlist model |
+| **5.5** Remaining gaps | See below | **Keep, built as shared tool logic** |
+
+**5.5, item by item:**
+
+| Item | Why Claude alone isn't enough | Where it goes |
+| --- | --- | --- |
+| Tuition discount rate | A convention (institutional grant aid ÷ gross tuition and fees); runs could pick different numerators; the division would be unchecked arithmetic in Claude's reply | A `calculate` step with the owner's definition |
+| Non-Pell graduation rate; shares needing the formula field (Hispanic share of bachelor's, tenured share, women's share of full professors, completers 25 and older) | Must be pooled from counts; averaging rates is the classic error | `calculate`, pooled from counts by code |
+| Women's colleges and similar groups | Not flagged in IPEDS; a list from memory may be incomplete or outdated | A curated, dated group, or a web search the owner confirms (Stage 7) |
+| Mergers | IPEDS records successors in the directory, but Claude doesn't reliably know them | A tool reading the directory's merger fields |
+| SAT "total" | The sum of section medians isn't the median total score | A rule in the tools: no total; sections shown, with the reason |
+| The three leftover declines ("confirm 151786", "both", "WSU Tech") | Specific to version 2's form-filling | Fix in version 2 if cheap; they largely disappear with Claude as the front end |
+
+Parts 5.1 and 5.2 are code only and can be deployed without a new dataset revision; 5.3 and 5.5 share one revision at the end.
+
 ## 5. Trade-offs
 
 - **Cost and speed:** longer calls because of the conversation history; a modest increase, softened by prompt caching. Still far cheaper than version 3 on Sonnet.
@@ -315,7 +338,7 @@ The owner wants both: an **MCP server** (IPEDS tools that Claude itself calls, i
        (Claude's app is the chat)         (Agent SDK loop + the owner's page)
 ```
 
-Every fix to the tools (step 5's code labels and income bands, for example) improves both, and one evaluation set tests both.
+Every fix to the tools (step 5's code labels and income bands, for example) improves both, and one evaluation set tests both. Because the MCP route has no grounding check on Claude's reply, **definitions and calculations must live in the tools**, never left to Claude's arithmetic or memory; vocabulary can be left to Claude. Step 5 was re-scoped on that rule (section 4).
 
 | | MCP server | Version 3 app |
 | --- | --- | --- |

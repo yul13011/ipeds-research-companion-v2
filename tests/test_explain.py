@@ -40,6 +40,12 @@ class TheCheck(unittest.TestCase):
         self.assertIsNone(summary.check_say("IPEDS does not collect that.", [], [], sources)[0])
         self.assertEqual(summary.check_say("IPEDS does not collect that.", [("outside", "x")], [], sources)[1], None)
         self.assertIsNone(summary.check_say("Fine.", [], ["O9"], sources)[0])          # a tag not on the shortlist
+        # owner decision 2026-12-04: a reply naming an internal shortlist tag is dropped, and the reason logged
+        text, why = summary.check_say("It covers the schools in group G1 and measure M3.", [], [], sources)
+        self.assertIsNone(text)
+        self.assertEqual(why, "internal tags in the reply: G1, M3")
+        self.assertIsNone(summary.check_say("Pick T2 or S10.", [], [], sources)[0])
+        self.assertEqual(summary.check_say("The Big Ten average, as shown.", [], [], sources)[1], None)
 
 
 @unittest.skipUnless(config.LOCAL_DB.exists(), "local database not built")
