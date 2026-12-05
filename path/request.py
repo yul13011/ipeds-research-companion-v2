@@ -11,7 +11,9 @@ measure and any group; no part is specific to one kind of question.
     plus_schools  schools added to the group's list ("the Ivies plus MIT and Stanford"), even outside the group
     peers_of    the UNITID whose peers are wanted ("its peers")
     conditions  filters on a measure: {"measure", "comparison", "value"}
-    breakdown   a breakdown set from the shortlist, and any fixed value the user changed
+    breakdown   a breakdown set from the shortlist, and any fixed value the user changed; for a set listed with
+                parts (net price by family income), the parts asked for (labels as listed; none: all) and whether
+                to combine them (step 5.3)
     split_by    sector, level or control
     sort        highest or lowest, and how many
     year        the year as the user stated it, and the kind of year if they said; for a trend, the first and
@@ -101,7 +103,8 @@ def reply_schema():
         peers_of=or_none(of("schools")),
         conditions={"type": "array", "items": obj(measure=of("measures"), comparison={"type": "string", "enum": list(COMPARISONS)},
                                                   value=STRING)},
-        breakdown=obj(set=or_none(of("sets")), fixed={"type": "array", "items": of("rows")}),   # set "": none
+        breakdown=obj(set=or_none(of("sets")), fixed={"type": "array", "items": of("rows")},   # set "": none
+                      parts={"type": "array", "items": STRING}, combine={"type": "boolean"}),
         split_by=or_none({"enum": ["sector", "level", "control"]}),
         sort=obj(order=or_none({"enum": ["highest", "lowest"]}), limit=INTEGER),          # order "": none; limit 0: all
         year=obj(stated=STRING, kind=or_none({"enum": list(YEAR_KINDS)}),
@@ -160,7 +163,9 @@ def request_from_wire(r, tags, unknown=None):
         peers_of=look(r.get("peers_of"), "schools") if r.get("peers_of") else None,
         conditions=[dict(measure=look(c["measure"], "measures"), comparison=c["comparison"], value=c["value"])
                     for c in r.get("conditions") or [] if look(c["measure"], "measures")],
-        breakdown=dict(set=set_key[0], fixed=rows_for(set_key[1], breakdown.get("fixed"))) if set_key else None,
+        breakdown=dict(set=set_key[0], fixed=rows_for(set_key[1], breakdown.get("fixed")),
+                       parts=[x.strip() for x in breakdown.get("parts") or [] if x.strip()],
+                       combine=bool(breakdown.get("combine"))) if set_key else None,
         split_by=r.get("split_by") or None,
         sort=dict(order=sort["order"], limit=sort.get("limit") or None) if sort and sort.get("order") else None,
         year=year_from_wire(r.get("year") or {}),
@@ -220,7 +225,8 @@ def to_wire(r, tags):
         groups=[t("groups", g) for g in r["groups"]],
         peers_of=t("schools", r["peers_of"]) if r["peers_of"] else None,
         conditions=[dict(measure=t("measures", c["measure"]), comparison=c["comparison"], value=c["value"]) for c in r["conditions"]],
-        breakdown=dict(set=r["breakdown"]["set"], fixed=[f"{p['column']} = {p['code']}" for p in r["breakdown"]["fixed"]])
+        breakdown=dict(set=r["breakdown"]["set"], fixed=[f"{p['column']} = {p['code']}" for p in r["breakdown"]["fixed"]],
+                       parts=r["breakdown"].get("parts") or [], combine=bool(r["breakdown"].get("combine")))
         if r["breakdown"] else None,
         split_by=r["split_by"], sort=r["sort"], year=r["year"], topic=r["topic"],
         explain=[t(x["kind"], x["key"]) for x in r.get("explain") or []], general=r.get("general") or "",

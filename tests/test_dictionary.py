@@ -648,7 +648,7 @@ class RealDictionary(unittest.TestCase):
         main = {"Fall enrollment by level": "EFTOTLT", "Fall enrollment by attendance status": "EFTOTLT",
                 "Fall enrollment by age": "EFAGE09", "First-time students by state of residence": "EFRES01",
                 "Awards by level": "CTOTALT", "Degrees by field of study": "CTOTALT",
-                "Outcome measures by Pell status": "OMACHRT", "Full-time instructional staff by rank": "SAINSTT",
+                "By Pell status": "OMACHRT", "Full-time instructional staff by rank": "SAINSTT",
                 "Staff by occupation": "EAPTOT"}
         for name, measure in main.items():
             tested, ok, status = self.db.execute("SELECT n_tested, n_ok, status FROM breakdown_sets WHERE set_name=? AND measure=?",
@@ -687,7 +687,7 @@ class RealDictionary(unittest.TestCase):
 
     def test_a_rate_column_is_not_offered_as_a_breakdown_of_counts(self):
         """Percentages do not add up, so the set is not loaded for them."""
-        status = self.db.execute("SELECT status FROM breakdown_sets WHERE set_name='Outcome measures by Pell status' "
+        status = self.db.execute("SELECT status FROM breakdown_sets WHERE set_name='By Pell status' "
                                  "AND measure='OMAWDP8'").fetchone()[0]
         self.assertEqual(status, "failed")
 
@@ -833,8 +833,9 @@ class RealDictionary(unittest.TestCase):
 
     def test_net_price_weights_line_up_and_are_approved(self):
         rows = self.db.execute("SELECT numerator, denominator, method, status FROM dict_rates WHERE rate LIKE 'Average net price%'").fetchall()
-        self.assertEqual(len(rows), 4)                          # grant-aided and Title IV, public and private
-        self.assertEqual({(m, s.split(":")[0]) for _, _, m, s in rows}, {("weighted average", "Approved 2026-11-21")})
+        self.assertEqual(len(rows), 14)     # grant-aided and Title IV, public and private; the 10 income bands (step 5.3)
+        self.assertEqual({(m, s.split(":")[0]) for _, _, m, s in rows},
+                         {("weighted average", "Approved 2026-11-21"), ("weighted average", "Approved 2026-12-04 (step 5.3)")})
         for avg, count in [(n, d) for n, d, _, _ in rows]:
             (at, ac), (ct, cc) = avg.split("."), count.split(".")
             missing = self.db.execute(f'SELECT COUNT(*) FROM "{at}" a LEFT JOIN "{ct}" c USING (UNITID) '

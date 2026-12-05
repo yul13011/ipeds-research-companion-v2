@@ -75,6 +75,14 @@ class Shown(unittest.TestCase):
         self.assertIn("Yale University", names)
         self.assertIn("Each school in", json.dumps(page))
 
+    def test_one_year_each_school_of_a_group_under_the_schools_operation(self):
+        # Step 5.3 measurement: "Compare Ivy League admission rates" came back as operation schools with the group and
+        # schools_shown each; it declined ("which school?") instead of showing each school of the group
+        page = self.ask(req("schools", groups=[IVY], schools_shown="each"))
+        self.assertEqual(page["kind"], "answer")
+        self.assertEqual(len(page["table"]["rows"]), 8)
+        self.assertIn("Each school in", json.dumps(page))
+
     def test_one_year_total_and_mean_per_school(self):
         total = self.ask(req("group", groups=[IVY], schools_shown="total"))
         expected = self.ivy_sum([2024])

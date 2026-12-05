@@ -235,6 +235,10 @@ The host doesn't rebuild the dictionary. It reads the dictionary inside the down
 
 `serve.py` checks this at start-up: it compares each dictionary file deployed with the code (ignoring line endings) against the copy the database was built from. On any difference it writes `[serve] NOT STARTING: the database does not match the dictionary…` in the Logs, names the files, and stops. On Render a deploy that doesn't start fails, and the previous deploy keeps serving.
 
+**The pre-push check (owner decision, 2026-12-04).** `dataset_revision.txt` (committed with the code) holds the dataset revision the code runs with; `scripts/publish_dataset.py` writes it. Before every push, `.venv\Scripts\python.exe scripts/dataset_check.py` reads that revision's dictionary fingerprints from Hugging Face (a few small range requests, no download) and compares them with the `dictionary` folder, the same comparison `serve.py` makes at start-up. On a difference it names the files and stops the push: publish a new revision first. Install it once per computer as a git pre-push hook with `.venv\Scripts\python.exe scripts/dataset_check.py --install` (git doesn't copy hooks with the repository). A passing check also says which id Render's `IPEDS_V2_DATASET_REVISION` must hold. It doesn't cover a change to the build code (`build/`), which still needs a full rebuild and a new revision.
+
+Why the check: on 2026-12-04 commit b677fe9 (steps 5.1 and 5.2) was pushed as "code only", but 5.1 had added a row to `terms.csv` ("tables kept off the shortlist"). Render's deploy refused to start (`terms.csv: differs`), and the previous deploy kept serving.
+
 Why: on 2026-12-01 the fields-of-study code was deployed with the Nov 27 database. "econ phd" was declined, because the database had no CIP series rows. The instructional-staff question crashed: the code asked for a dictionary column (`level`) that the old database didn't have, and a database error ends the request with the red banner instead of a decline.
 
 ### A new dataset revision, or next year's data update (8 GB disk, no outage)

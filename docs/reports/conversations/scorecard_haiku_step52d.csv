@@ -133,7 +133,7 @@ b17,2,dev,What does net price mean here?,about|answer,answer,yes,ok,,ok,,,6.76,0
 b18,1,dev,Harvard's endowment over the last 5 years,answer,answer,yes,ok,ok,,ok,,9.99,0.001309,
 b18,2,dev,Is that adjusted for inflation?,about|answer,decline,no,ok,,FAIL,,page: missing 'nominal|not adjusted|as reported',2.66,0.000744,dropped
 b18,3,dev,Add Yale and Princeton,answer,answer,yes,ok,ok,,ok,,11.91,0.001608,
-st5_np_income,1,dev,Net price by family income at Harvard,answer,answer,no,ok,FAIL,ok,,"request: measures COST2_NETPRICE.NPT412, COST2_NETPRICE.NPT442, COST2_NETPRICE.NPT452",8.28,0.001223,
+st5_np_income,1,dev,Net price by family income at Harvard,answer,answer,no,ok,FAIL,FAIL,,"request: measures COST2_NETPRICE.NPT412, COST2_NETPRICE.NPT442, COST2_NETPRICE.NPT452; page: missing '2,991'; missing '2,091'",8.28,0.001223,
 st5_test_blind,1,dev,Which schools are test blind?,answer,answer,yes,ok,ok,,,,11.84,0.00362,
 st5_jesuit,1,dev,Which colleges are Jesuit?,answer|clarify|decline,decline,yes,ok,,,,,12.4,0.001245,kept
 st5_quarter,1,dev,Which schools use the quarter system?,answer,answer,yes,ok,ok,,,,10.09,0.001581,

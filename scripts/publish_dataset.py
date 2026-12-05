@@ -4,7 +4,8 @@
 
 Needs `huggingface_hub` in .venv (not in requirements.txt: the host doesn't need it) and the owner's Hugging Face login
 (`.venv\\Scripts\\hf.exe auth login`; the token stays in the user folder). Writes the file's SHA-256 beside it, commits
-both in one commit (retried if the connection drops), and prints the commit id to put in Render's IPEDS_V2_DATASET_REVISION. The README is kept as it is on the dataset.
+both in one commit (retried if the connection drops), and prints the commit id to put in Render's IPEDS_V2_DATASET_REVISION, and writes it to dataset_revision.txt (commit it
+with the code; the pre-push check, scripts/dataset_check.py, compares the dictionary with that revision). The README is kept as it is on the dataset.
 """
 import hashlib
 import sys
@@ -42,7 +43,8 @@ def main():
                     raise
                 print(f"attempt {attempt} failed ({type(exc).__name__}); retrying in 20 s", flush=True)
                 time.sleep(20)
-    print(f"sha256 {digest.hexdigest()}\nIPEDS_V2_DATASET_REVISION = {info.oid}")
+    (ROOT / "dataset_revision.txt").write_text(info.oid + "\n", encoding="utf-8")   # read by scripts/dataset_check.py
+    print(f"sha256 {digest.hexdigest()}\nIPEDS_V2_DATASET_REVISION = {info.oid} (written to dataset_revision.txt)")
 
 
 if __name__ == "__main__":

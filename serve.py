@@ -66,7 +66,6 @@ def ensure_data(data_dir, repo, revision, get=None):
 def dictionary_mismatch(db_path, folder):
     """The dictionary files the database was not built from, as a list of plain-language lines; empty when it matches
     the dictionary folder deployed with this code."""
-    from build import changes
     db = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True)
     try:
         state = dict(db.execute("SELECT item, fingerprint FROM _dictionary_state"))
@@ -74,6 +73,13 @@ def dictionary_mismatch(db_path, folder):
         state = {}
     finally:
         db.close()
+    return mismatch_from_state(state, folder)
+
+
+def mismatch_from_state(state, folder):
+    """The comparison itself, from the database's _dictionary_state rows; also used before a push against the
+    published revision (scripts/dataset_check.py)."""
+    from build import changes
     if state.get("status") != "finished":
         return ["the database's dictionary build did not finish, or the database records no dictionary build"]
     if not any(k.startswith("text:") for k in state):

@@ -31,9 +31,9 @@ def row(**k):
 class TheSet(unittest.TestCase):
     def test_shape_of_the_set(self):
         convs = {r["conv"] for r in SET}
-        self.assertEqual(len(convs), 123)       # conversations: 31 test set, 5 manual-testing, 31 finance, 30 coverage (2026-12-01),
-                                                # 18 "about" (P4, 2026-12-02), 8 step 5 (st5_, 2026-12-03)
-        self.assertEqual(len(SET), 215)
+        self.assertEqual(len(convs), 126)       # conversations: 31 test set, 5 manual-testing, 31 finance, 30 coverage (2026-12-01),
+                                                # 18 "about" (P4, 2026-12-02), 11 step 5 (st5_, 2026-12-03 and 5.3)
+        self.assertEqual(len(SET), 218)
         self.assertEqual(len({r["conv"] for r in SET if r["source"] == "conversation"}), 31)
         test = {r["conv"] for r in SET if r["split"] == "test"}
         self.assertEqual(len(test), 10)                                    # about a third held back
@@ -138,6 +138,14 @@ class Grader(unittest.TestCase):
         national = dict(operation="group", measures=[dict(id="X.Y", row=[])], schools=[], groups=["National universe"])
         self.assertTrue(cg.check_request(row(operation="group", measures="X.Y"), [national])[0])   # no group = national
 
+    def test_whole_alternative_lists(self):
+        # Step 5.3 (owner decision 2026-12-04): one net price total, or both kinds' totals together
+        e = row(operation="breakdown", measures="A.T|A.U || A.T; A.U", schools="1")
+        req = lambda *ids: dict(operation="breakdown", measures=[dict(id=i, row=[]) for i in ids], schools=[dict(id=1)], groups=[])
+        self.assertTrue(cg.check_request(e, [req("A.U")])[0])
+        self.assertTrue(cg.check_request(e, [req("A.T", "A.U")])[0])
+        self.assertFalse(cg.check_request(e, [req("A.T", "B.X")])[0])
+
     def test_a_student_count_counts_only_when_the_page_names_it(self):
         e = row(operation="schools", measures="DRVC.BASDEG|DRVC.SBASDEG?students receiving a bachelor", schools="130794")
         req = dict(operation="schools", measures=[dict(id="DRVC.SBASDEG", row=[])], schools=[dict(id=130794)], groups=[])
@@ -218,5 +226,5 @@ class DerivedColumns(unittest.TestCase):
                 self.assertEqual(r["is_correct"], "", r["id"])
             if r["source"] in ("conversation", "manual"):
                 self.assertNotIn("ask", r["expect"].split("|"), r["id"])
-        self.assertEqual(sum(r["source"] == "manual" and r["status"] in ("approved", "tested") for r in rows), 19)   # 11 manual-testing rows, 8 step 5 rows (st5_)
+        self.assertEqual(sum(r["source"] == "manual" and r["status"] in ("approved", "tested") for r in rows), 22)   # 11 manual-testing rows, 11 step 5 rows (st5_; 3 added in step 5.3)
         self.assertEqual(len([c for c in evaluation.conversations() if c["conv"].startswith("m0")]), 11)   # run from step 3 on

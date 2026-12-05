@@ -18,6 +18,9 @@ SET_UP, NOT_SET_UP = 15, 5         # measures: the best set-up ones, then a few 
 RETIRED = 2                         # ... then, listed last, at most this many that IPEDS no longer collects
 PER_TABLE = 5                       # at most this many of the set-up measures from one table, unless ...
 SOFT_CAP = 2                        # ... a further one scores at least this many times the next measure from another table
+CLOSE, PER_TABLE_MOST = 0.8, 8      # ... and one scoring at least this share of the table's PER_TABLE-th measure is added
+                                    # on top, up to this many per table: a small score shift never silently cuts a relevant
+                                    # measure, and no other measure makes way for it (step 5.3)
 NAME_WEIGHT = 3                     # a match in a measure's name or synonyms counts this many times one in its table title
                                     # or description
 LABEL_WEIGHT = 0.5                  # a match in one of a coded measure's code labels ("Test Blind", "Quarter") counts half
@@ -270,6 +273,22 @@ def build_index(db):
         level = held(t, parse(fixed)) or (f"the measure's row ({'; '.join(defaults[t])} unless `row` names another)"
                                           if t in defaults else "")
         sets[(s, t)] = dict(set=s, table=t, stored_as=how, held=level, text=f"{s} {titles.get(t, '')}")
+    try:                                        # a side-by-side set (step 5.3) lists its parts, so a range can name them
+        messages = dict(q("SELECT reading, statement FROM dict_terms WHERE term = 'message'"))
+        for name, t, parts in q("SELECT breakdown_set, \"table\", GROUP_CONCAT(part_label, '; ') FROM (SELECT * FROM "
+                                "dict_measures WHERE set_kind = 'side by side' ORDER BY rowid) GROUP BY 1, 2, set_total"):
+            if (name, t) in sets and messages.get(f"{name}: parts"):
+                sets[(name, t)]["parts"] = messages[f"{name}: parts"].format(parts=parts)
+        for name, t, parts in q("SELECT breakdown_set, \"table\", GROUP_CONCAT(COALESCE(part_label, plain_name, title), '; ') "
+                                "FROM (SELECT * FROM dict_measures WHERE breakdown_set IS NOT NULL ORDER BY rowid) GROUP BY 1, 2"):
+            if (name, t) in sets and messages.get(f"{t} rates: parts"):      # a count set that breaks down rates of
+                sets[(name, t)]["parts"] = messages[f"{t} rates: parts"].format(parts=parts)   # its counts (5.3)
+        for name, t, parts in q("SELECT set_name, \"table\", GROUP_CONCAT(label, '; ') FROM (SELECT * FROM breakdown_parts "
+                                "ORDER BY rowid) GROUP BY 1, 2"):
+            if (name, t) in sets and sets[(name, t)]["stored_as"] == "rows" and messages.get(f"{t} rates: parts"):
+                sets[(name, t)]["parts"] = messages[f"{t} rates: parts"].format(parts=parts)   # a rows set of rates
+    except sqlite3.OperationalError:            # a dictionary without set_kind
+        pass
     outside = {t: dict(topic=t, what_to_say=say, pointer=p, text=f"{t} {ex or ''}")
                for t, ex, say, p in q("SELECT topic, example_wording, what_to_say, pointer FROM dict_outside_ipeds "
                                       "WHERE COALESCE(checked_by_code, '') = ''")}   # years: the code decides, never the model
@@ -307,7 +326,42 @@ def build_index(db):
         mid = f"{t}.{measure if how == 'rows' else total}"
         if (s, t) not in support.setdefault(mid, []):
             support[mid].append((s, t))
+    rated = {}                                  # a rate from counts is broken down by the sets of its counts (5.3):
+    for mid, num, den, method, cat, ncode, dcode in q(                  # see resolve.rate_breakdown
+            "SELECT COALESCE(rate_measure, 'rate:' || rate), numerator, denominator, method, category_column, "
+            "numerator_code, denominator_code FROM dict_rates WHERE status NOT LIKE 'Pending%'"):
+        rated.setdefault(mid, set()).add((num, den, method, cat, ncode, dcode))
+    rows_sets = {}
+    for s, t, column, total, measure in q("SELECT set_name, \"table\", \"column\", total, measure FROM breakdown_sets "
+                                          "WHERE stored_as = 'rows' AND status = 'loaded'"):
+        rows_sets.setdefault((s, t, (column or "").upper(), str(total)), set()).add(measure.upper())
+    for mid, rows in rated.items():
+        num, den, method, cat, code, _ = next(iter(rows))
+        if any(r[2] != "sum of counts" for r in rows):
+            continue
+        if len({r[0] for r in rows}) == 1 and all(r[0] == r[1] for r in rows):   # one count column at two codes
+            found_sets = support.get(num, [])
+        elif cat and all((r[3], r[4], r[5]) == (cat, code, code) for r in rows):  # every count at one code: rows sets
+            table = num.partition(".")[0]
+            counts = {p.strip().partition(".")[2].upper() for r in rows for x in r[:2] for p in x.split("+")}
+            found_sets = [(s, t) for (s, t, column, total), ms in rows_sets.items()
+                          if t == table and column == cat.upper() and total == str(code) and counts <= ms]
+        else:
+            continue
+        for k in found_sets:
+            if k not in support.setdefault(mid, []):
+                support[mid].append(k)
     index["support"] = support
+    index["set_parts"] = {}                     # a side-by-side set's part columns, and its totals (step 5.3)
+    try:
+        for name, t, v, total in q("SELECT breakdown_set, \"table\", variable, set_total FROM dict_measures "
+                                   "WHERE set_kind = 'side by side' ORDER BY rowid"):
+            parts, totals = index["set_parts"].setdefault((name, t), ([], []))
+            parts.append(f"{t}.{v}")
+            if f"{t}.{total}" not in totals:
+                totals.append(f"{t}.{total}")
+    except sqlite3.OperationalError:            # a dictionary without set_kind
+        pass
     index["detailed"] = {m: d for m, d in q("SELECT measure, detailed FROM detail_links")}
     index["detail_held"] = {m: held(d.partition(".")[0], json.loads(r)) for m, d, r in
                             q("SELECT measure, detailed, rows FROM detail_links WHERE status = 'loaded'")}
@@ -392,7 +446,7 @@ def shortlist(question, db_path, carried=()):
         found["measures"].pop(k)
         found["measures"][own] = entries[own]
     ranked = sorted(found["measures"], key=lambda k: (-score.get(k, 0), entries[k].get("subgroup") is not None))
-    per_table, set_up, held_back = Counter(), [], []
+    per_table, set_up, held_back, last_kept, close = Counter(), [], [], {}, []
     kept, variants = {}, {}                     # near-duplicates (families): the best one, and the others' subgroups
     for k in list(ranked):
         family = entries[k].get("family")
@@ -405,14 +459,21 @@ def shortlist(question, db_path, carried=()):
         table = entries[k]["table"] or "rate"               # at most PER_TABLE per table, unless a held-back one clearly
                                                             # outscores the next one
         if per_table[table] >= PER_TABLE:
-            held_back.append(k)
+            if per_table[table] < PER_TABLE_MOST and score[k] >= CLOSE * last_kept.get(table, 0):
+                close.append(k)                         # added after the others, never in place of one
+                per_table[table] += 1
+            else:
+                held_back.append(k)
             continue
         while held_back and len(set_up) < SET_UP and score[held_back[0]] >= SOFT_CAP * score[k]:
             set_up.append(held_back.pop(0))
         if len(set_up) < SET_UP:
             per_table[table] += 1
             set_up.append(k)
+            if per_table[table] == PER_TABLE:
+                last_kept[table] = score[k]             # the table's PER_TABLE-th: the mark a further one must be close to
     set_up += held_back[:SET_UP - len(set_up)]
+    set_up += [k for k in close if k not in set_up]
     current = [k for k in ranked if not entries[k]["set_up"] and not entries[k].get("retired")][:NOT_SET_UP]
     gone = [k for k in ranked if entries[k].get("retired")][:RETIRED]
     keep = set_up + current + gone              # retired variables rank below every current measure
@@ -473,9 +534,22 @@ def shortlist(question, db_path, carried=()):
         keep += [k for k in ranked if k not in keep][:max(0, ROWS_PER_TABLE - len(keep))]   # then the next best
         for key in sorted(keep, key=ranked.index):
             found["rows"].setdefault(key, rows[key])
-    for key, s in index["sets"][1].items():     # every loaded set for a shortlisted table
-        if s["table"] in tables:
+    for key, s in index["sets"][1].items():     # every loaded set for a shortlisted table, or that breaks down a
+        if s["table"] in tables or any(key in index["support"].get(mid, []) for mid in measures):   # shortlisted rate
             found["sets"].setdefault(key, s)
+    for key in found["sets"]:                   # a listed side-by-side set stands for its parts: their columns are left
+        parts, totals = index.get("set_parts", {}).get(key, ([], []))      # off (its line lists every part), and its
+        if not parts or not any(p in measures for p in parts):              # totals take the first one's place (owner
+            continue                                                        # decision 2026-12-04)
+        out = {}
+        for k, v in measures.items():
+            if k in parts and k not in kept_m:
+                for t in totals:
+                    if t in entries:
+                        out.setdefault(t, measures.get(t, entries[t]))
+                continue
+            out[k] = v
+        measures = out
     found["rows"] = dict(sorted(found["rows"].items(), key=lambda kv: kv[1]["level"] != "subject"))   # a subject before
                                                                                      # the series it adds up (P4)
     found["measures"] = {k: with_codes(v) for k, v in

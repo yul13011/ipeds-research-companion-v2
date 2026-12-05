@@ -251,10 +251,10 @@ def at_year(m, y, db, notes):
             notes.setdefault("detail", set()).add((m["name"], link[0], y))
     rates = []
     for r in m["rates"]:
-        num, den = where(db, r["numerator"], y), where(db, r["denominator"], y)
-        if not (num and num[2] and den and den[2]):
+        found = {k: [where(db, piece.strip(), y) for piece in r[k].split("+")] for k in ("numerator", "denominator")}
+        if not all(x and x[2] for pieces in found.values() for x in pieces):
             continue                                    # a rate starts only once all its counts exist
-        r2 = dict(r, numerator=f"{num[0]}.{num[1]}", denominator=f"{den[0]}.{den[1]}")
+        r2 = dict(r, **{k: " + ".join(f"{x[0]}.{x[1]}" for x in pieces) for k, pieces in found.items()})
         if r.get("applies_to"):
             r2["members"] = members_of(db, r["applies_to"], y)
         rates.append(r2)

@@ -270,7 +270,7 @@ def check(db, wording_only=False):
 
     for rate, rate_measure, num, den, cat in db.execute(
             "SELECT rate, rate_measure, numerator, denominator, category_column FROM dict_rates"):
-        for ref in (num, den):
+        for ref in [piece.strip() for x in (num, den) for piece in x.split("+")]:   # a count may add columns
             exists(ref, f"rates.csv '{rate}'")
             if cat:
                 exists(f"{ref.partition('.')[0]}.{cat}", f"rates.csv '{rate}'")
@@ -657,18 +657,31 @@ def build_breakdown_sets(db, scope=Scope()):
             db.executemany("INSERT INTO breakdown_parts VALUES (?,?,?,?)", [(name, table, c, label) for c, label in parts])
 
     # Sets stored as columns: one result per set and table.
-    for table, name, total in db.execute('SELECT DISTINCT "table", breakdown_set, set_total FROM dict_measures '
-                                         "WHERE breakdown_set IS NOT NULL").fetchall():
-        parts = db.execute('SELECT variable, COALESCE(plain_name, title) FROM dict_measures WHERE "table"=? AND breakdown_set=?',
-                           (table, name)).fetchall()
+    named = ('SELECT breakdown_set, "table" FROM dict_measures WHERE breakdown_set IS NOT NULL UNION '
+             'SELECT breakdown_set, "table" FROM dict_category_codes WHERE breakdown_set IS NOT NULL')
+    for t in ("breakdown_sets", "breakdown_slices"):    # a set renamed or removed, of either kind
+        db.execute(f'DELETE FROM {t} WHERE (set_name, "table") NOT IN ({named})')
+    db.execute(f'DELETE FROM breakdown_parts WHERE (set_name, "table") NOT IN ({named})')   # a set renamed or removed
+    side = "COALESCE(set_kind, '')" if "set_kind" in [c[1] for c in db.execute("PRAGMA table_info(dict_measures)")] else "''"
+    label = "COALESCE(part_label, plain_name, title)" if side != "''" else "COALESCE(plain_name, title)"
+    for table, name, total, kind in db.execute(f'SELECT DISTINCT "table", breakdown_set, set_total, {side} FROM dict_measures '
+                                               "WHERE breakdown_set IS NOT NULL").fetchall():
+        parts = db.execute(f'SELECT variable, {label} FROM dict_measures WHERE "table"=? AND breakdown_set=? AND set_total=? '
+                           "ORDER BY rowid", (table, name, total)).fetchall()
         if not scope.has_table(table) and not any(scope.has_measure(f"{table}.{v}") for v in [p for p, _ in parts] + [total]):
             continue
         retested.add((name, table))
-        db.execute('DELETE FROM breakdown_sets WHERE set_name=? AND "table"=? AND stored_as=\'columns\'', (name, table))
-        db.execute('DELETE FROM breakdown_parts WHERE set_name=? AND "table"=?', (name, table))
+        others = ('SELECT {} FROM dict_measures WHERE "table"=? AND breakdown_set=? AND set_total<>?')  # a set held once per
+        db.execute('DELETE FROM breakdown_sets WHERE set_name=? AND "table"=? AND stored_as=\'columns\' AND COALESCE(total, '
+                   f"'') NOT IN ({others.format('set_total')})", (name, table, table, name, total))  # kind of school
+        db.execute(f'DELETE FROM breakdown_parts WHERE set_name=? AND "table"=? AND part NOT IN ({others.format("variable")})',
+                   (name, table, table, name, total))
         if total == ADDITIVE:
             tested = ok = no_detail = None
             status = "additive"
+        elif kind == "side by side":                    # step 5.3: the parts are averages of parts of one population;
+            tested, ok, no_detail = side_by_side(db, table, parts, total, kept(name, table))   # no add-up test
+            status = "loaded" if tested and tested == ok else "failed" if tested else "no data"
         else:
             added = " + ".join(f'COALESCE("{v}", 0)' for v, _ in parts)
             any_part = "COALESCE(" + ", ".join(f'"{v}"' for v, _ in parts) + ") IS NOT NULL"
@@ -682,6 +695,30 @@ def build_breakdown_sets(db, scope=Scope()):
         if status != "failed":
             db.executemany("INSERT INTO breakdown_parts VALUES (?,?,?,?)", [(name, table, v, label) for v, label in parts])
     return retested
+
+
+def side_by_side(db, table, parts, total, kept):
+    """A set whose parts are averages over parts of one population (net price by family income, step 5.3). At each
+    school, the parts weighted by their own counts (each part's weighted-average row in rates.csv: the same students)
+    must give the total, to the dollar. Returns (rows tested, rows that agree, rows with no part reported); a part
+    with no weight row leaves nothing to test ("no data", not loaded)."""
+    weights = []
+    for v, _ in parts:
+        row = db.execute("SELECT denominator FROM dict_rates WHERE rate_measure=? AND method='weighted average' "
+                         "AND status NOT LIKE 'Pending%'", (f"{table}.{v}",)).fetchone()
+        if not row:
+            return None, None, None
+        weights.append(row[0].split("."))
+    alias = {t: f"w{i}" for i, t in enumerate(dict.fromkeys(t for t, _ in weights))}
+    joins = " ".join(f'LEFT JOIN "{t}" {a} ON {a}.UNITID = "{table}".UNITID AND {a}.year = "{table}".year'
+                     for t, a in alias.items())
+    pairs = [(f'"{table}"."{v}"', f'{alias[t]}."{c}"') for (v, _), (t, c) in zip(parts, weights)]
+    top = " + ".join(f"COALESCE({p} * {w}, 0)" for p, w in pairs)
+    bottom = " + ".join(f"CASE WHEN {p} IS NOT NULL THEN COALESCE({w}, 0) ELSE 0 END" for p, w in pairs)
+    any_part = "COALESCE(" + ", ".join(p for p, _ in pairs) + ") IS NOT NULL"
+    return db.execute(f'SELECT SUM({any_part}), SUM({any_part} AND ({bottom}) > 0 AND ABS(({top}) * 1.0 / ({bottom}) - '
+                      f'"{table}"."{total}") <= 1), SUM(NOT {any_part}) FROM "{table}" {joins} '
+                      f'WHERE "{table}"."{total}" IS NOT NULL AND {kept}').fetchone()
 
 
 def build_row_keys(db, only=None):
@@ -949,7 +986,9 @@ def build_measure_years(db, only=None, years=None):
         history.setdefault(m.upper(), []).append((t, v, cell))
     measures = [f"{t}.{v}" for t, v in db.execute('SELECT "table", variable FROM dict_measures')]
     listed = {m.upper() for m in measures}                  # the counts behind each rate, listed as measures or not
-    for (m,) in db.execute("SELECT numerator FROM dict_rates UNION SELECT denominator FROM dict_rates").fetchall():
+    pieces = [p.strip() for (x,) in db.execute("SELECT numerator FROM dict_rates UNION SELECT denominator FROM dict_rates")
+              for p in (x or "").split("+")]                # a count may add columns ("OM.OMENRYI + OM.OMENRAI")
+    for m in pieces:
         if m and m.upper() not in listed:
             measures.append(m)
             listed.add(m.upper())
@@ -985,6 +1024,17 @@ def build_measure_years(db, only=None, years=None):
         FROM dict_rates r JOIN (SELECT DISTINCT year FROM measure_years) y
         LEFT JOIN measure_years n ON UPPER(n.measure) = UPPER(r.numerator) AND n.year = y.year
         LEFT JOIN measure_years d ON UPPER(d.measure) = UPPER(r.denominator) AND d.year = y.year""")
+    for rate, ref, which in db.execute("SELECT DISTINCT rate, numerator, 'numerator_values' FROM dict_rates WHERE numerator "
+                                       "LIKE '%+%' UNION SELECT DISTINCT rate, denominator, 'denominator_values' FROM dict_rates "
+                                       "WHERE denominator LIKE '%+%'").fetchall():   # a count adding columns: its fewest
+        parts = [p.strip().upper() for p in ref.split("+")]                          # values, and only when all exist
+        for (y,) in db.execute("SELECT DISTINCT year FROM rate_years WHERE rate=?", (rate,)).fetchall():
+            got = [db.execute("SELECT n_values FROM measure_years WHERE UPPER(measure)=? AND year=?", (p, y)).fetchone()
+                   for p in parts]
+            n = min(g[0] or 0 for g in got) if all(got) else None
+            db.execute(f"UPDATE rate_years SET {which}=? WHERE rate=? AND year=?", (n, rate, y))
+    db.execute("UPDATE rate_years SET available = CASE WHEN COALESCE(numerator_values, 0) > 0 AND "
+               "COALESCE(denominator_values, 0) > 0 THEN 'yes' ELSE 'no' END")
     db.execute("CREATE TEMP TABLE IF NOT EXISTS recounted (measure TEXT, year INTEGER)")
     db.execute("DELETE FROM recounted")
     db.executemany("INSERT INTO recounted VALUES (?, ?)", gone)

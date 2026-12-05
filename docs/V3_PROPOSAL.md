@@ -1,8 +1,8 @@
 # Plan: from lookup tool to conversation
 
-Drafted Nov 29, 2026, with Claude in chat; reorganised Dec 1, 2026 · for owner review
+Drafted Nov 29, 2026, with Claude in chat; reorganised Dec 1, 2026; updated Dec 4, 2026 · for owner review
 
-**Order:** Part A first: three general changes to version 2 (changes A, B and C), with the stability and dictionary work alongside, measured on the conversation test set. Part B, version 3, only if Part A isn't good enough. Issues referred to are in `docs/reports/stage6/manual_testing_notes.md`.
+**Status (Dec 4, 2026):** Part A's changes A, B and C, the stability work and the Stop button are built and live (Dec 3); step 5 (dictionary gaps) is about half done. Version 3 was decided on Dec 4 (Part B, the combined design), starting with a local MCP prototype (V3.0a) once the step 5 work in flight is deployed. Version 2 stays live and keeps improving until version 3 replaces it. Issues referred to are in `docs/reports/stage6/manual_testing_notes.md`.
 
 ---
 
@@ -23,21 +23,21 @@ Version 2's structure causes these:
 - it remembers the previous request, not the conversation;
 - the model's own understanding never reaches the user, because code writes every message.
 
-Fixing each issue inside that structure would mean adding special cases one by one: the patch-by-patch growth version 2 was built to avoid. This plan has two parts. **Part A** (now) makes three general changes to version 2 that address most of the issues without special cases. **Part B** describes version 3, the conversational research companion in V2_PLAN.md section 12.1, built on version 2; it is only needed if Part A isn't enough. Part A's changes are also the first steps of version 3, so nothing is wasted either way.
+Fixing each issue inside that structure would mean adding special cases one by one: the patch-by-patch growth version 2 was built to avoid. This plan has two parts. **Part A** makes three general changes to version 2 that address most of the issues without special cases; it is built and live. **Part B** describes version 3, a Claude conversation with IPEDS data built on version 2's tools, decided on Dec 4, 2026, because version 2's fixed menu of operations still needs a new operation for each new kind of question. Part A's changes and step 5's dictionary work carry into version 3, so nothing is wasted.
 
 ---
 
-# PART A. IMPROVING VERSION 2 (NOW)
+# PART A. IMPROVING VERSION 2 (BUILT AND LIVE)
 
 ## 2. Three changes to version 2
 
-Three changes that address most of the issues at a fraction of version 3's cost and risk. All three are general (they apply to every question), and A removes special cases rather than adding them, so they are not patch-by-patch growth. Change C was added Dec 1, 2026.
+Three changes that address most of the issues at a fraction of version 3's cost and risk. All three are general (they apply to every question), and A removes special cases rather than adding them, so they are not patch-by-patch growth. Change C was added Dec 1, 2026. **Built in parts P1 to P6 and live since Dec 3, 2026** (`docs/reports/PART_A_P1.md` to `PART_A_P6.md`); the decisions made while building are in `dictionary/DECISIONS.md`.
 
 ### 2.1 Change A: remember the conversation, and write the complete request each turn
 
 - **What the model sees:** the recent turns of the conversation: the user's questions, what the app answered, the offers it made, and the request behind each answer (trimmed to a set size, older turns summarised).
 - **What it returns:** the complete new request, not only the changes. Code validates it as now.
-- **Two dimensions stated every turn** (Issue 10): `schools_shown` (one combined figure, or each school) and `years_shown` (one year, a sum or average over the range, or one point per year). A follow-up such as "break it down by school" or "show each year" rewrites the request with only that dimension changed, and "Interpreted as" names both.
+- **Two dimensions stated every turn** (Issue 10): `schools_shown` (each school, a total, or an average, meaning the mean per school with the number of schools stated; rates stay pooled from counts) and `years_shown` (one year, each year, a sum, an average, or the change with the percent change). A follow-up such as "break it down by school" or "show each year" rewrites the request with only that dimension changed, and "Interpreted as" names both.
 - **What it replaces:** the follow-up merge steps (no_measure, plus_schools, replace-or-add, kept-schools and similar).
 - **Offers become choices:** every offer the app makes (in a decline, a partial answer or a clarifying question) is saved as a ready-to-run request, so "yes", "do that" or "the second one" picks it.
 
@@ -61,33 +61,37 @@ Added Dec 1, 2026 (owner), from manual-testing Issue 8.
 
 ## 3. What the changes fix, and what they don't
 
-| Issue (manual_testing_notes.md) | With A, B and C |
-| --- | --- |
-| 1. Offer forgotten; half a question dropped | Fixed: the offer is visible and saved; the model answers what it can and asks about the rest |
-| 2. No alternative (econ PhD enrollment) | Fixed: the model offers economics doctorates as a checked, runnable request |
-| 3. Degrees by field of study | Not fixed by A or B: needs the field-of-study codes (section 4) |
-| 4. "Is this a total?" | Fixed: the model sees what was done and says so |
-| 5. How many campuses | Mostly fixed: an honest answer and an offer; mergers need dictionary work (section 4) |
-| 6. SAT 1450 | Mostly fixed: explanation and offer; needs the "no total SAT" dictionary row (section 4) |
-| 7. Group trend shows only two years | To check: may also need the request form to express "trend, each school, every year" clearly |
-| 8. A field shows no value (Yale CS under 11.01, not 11.07) | Fixed by C: the empty answer says where the school does report and offers it; the reviewed subjects list makes the first answer right for common subjects |
+| Issue (manual_testing_notes.md) | With A, B and C | Status, Dec 4, 2026 |
+| --- | --- | --- |
+| 1. Offer forgotten; half a question dropped | Fixed: the offer is visible and saved; the model answers what it can and asks about the rest | Offers fixed; women's colleges wait for step 5.5 |
+| 2. No alternative (econ PhD enrollment) | Fixed: the model offers economics doctorates as a checked, runnable request | Fixed, live |
+| 3. Degrees by field of study | Not fixed by A or B: needs the field-of-study codes (section 4) | Fixed Nov 30 (four-digit CIP series), live |
+| 4. "Is this a total?" | Fixed: the model sees what was done and says so | Fixed, live (each / total / average) |
+| 5. How many campuses | Mostly fixed: an honest answer and an offer; mergers need dictionary work (section 4) | Mergers wait for step 5.5 |
+| 6. SAT 1450 | Mostly fixed: explanation and offer; needs the "no total SAT" dictionary row (section 4) | The "no total" rule waits for step 5.5 |
+| 7. Group trend shows only two years | Needs the request form to express "trend, each school, every year" | Fixed, live (convention 3 and `years_shown`) |
+| 8. A field shows no value (Yale CS under 11.01, not 11.07) | Fixed by C, and the reviewed subjects list makes the first answer right for common subjects | Fixed, live (computer science = 11.01 + 11.07) |
+| 9. A slow question freezes the app; no Stop, little visibility | Not by A, B or C alone: needs the stability work and the Stop button and progress panel (section 4) | Fixed, live (indexes, 20-second limit, Stop, "How I got this answer") |
+| 10. Can't reshape an answer (combined or each school; one year, sum or trend) | Fixed by A with the two dimensions stated in the request (section 2.1) | Fixed, live |
+| Net price by family income shows only two bands | Not by A, B or C: a dictionary gap | Step 5.3: built, deploy pending |
+| Test optional, legacy, calendar can't be found or filtered | Not by A, B or C: a dictionary gap | Fixed by steps 5.1 and 5.2, live |
+| "No data for 2025" when no year is asked; "what percentage of schools…" | Bugs found Dec 4 | Fix requested |
 
-| 10. Can't reshape an answer (combined or each school; one year, sum or trend) | Fixed by A with the two dimensions stated in the request (section 2.1); large national trends also need the stability work |
-| 9. A slow question freezes the app; no Stop, little visibility | Not by A, B or C alone: needs the stability work and the Stop button and progress panel (section 4) |
+**Scores (Haiku), before Part A and now:** the 31 conversations 44 → 52 of 83 turns (target 66 not reached); the held-back third 18 → about 21 of 27; questions about the answer 22 → 31–32 of 40; the question set 120 of 128 on the current grading, with no drop.
 
 Not in scope: multi-step analyses, research planning and web search, which stay version 3 territory (Part B).
 
 ## 4. Work needed alongside, whichever way the app goes
 
 These gaps exist whatever the architecture, and the issues showed them:
-1. **Field-of-study codes (CIP):** the four-digit series were loaded Nov 30, 2026, with the CIP 2010-to-2020 change handled. Still to do: a **reviewed subjects list** (everyday subjects as lists of codes, e.g. computer science = 11.01 + 11.07; Issue 8) and the NCES crosswalk in docs/sources.
-2. **Women's colleges and similar groups** IPEDS doesn't flag: reviewed lists, then confirmed web lists in Stage 7.
-3. **Mergers and related campuses** as askable facts, and their effect on trends.
-4. **SAT:** the "no total score" row, and admission chances.
-5. **How group figures are combined,** stated every time (total, mean per school, pooled rate), and what "average" means for dollar amounts.
-6. **Stability and visibility (Issue 9):** indexes and a time limit for data queries; a Stop button; a progress panel and a collapsible "How I got this answer" under each reply.
+1. **Field-of-study codes (CIP):** the four-digit series loaded Nov 30, 2026, and the **reviewed subjects list** (24 subjects, e.g. computer science = 11.01 + 11.07) built in P4: **done, live.** Still to do: the NCES crosswalk in docs/sources (owner).
+2. **Women's colleges and similar groups** IPEDS doesn't flag: step 5.5.
+3. **Mergers and related campuses** as askable facts, and their effect on trends: step 5.5.
+4. **SAT:** the "no total score" rule: step 5.5. Admission chances stay outside IPEDS.
+5. **How group figures are combined,** stated every time: **done, live** (each / total / average; rates pooled from counts; net price pooled across students).
+6. **Stability and visibility (Issue 9):** **done, live.**
 
-**Step 5 gap list from the finance and coverage questions** (added Dec 1, 2026; `docs/evaluation/questions.csv`, rows `finance:` and `coverage:`). Nothing in the app covers these today:
+**Step 5 gap list from the finance and coverage questions** (added Dec 1, 2026; `docs/evaluation/questions.csv`, rows `finance:` and `coverage:`). Status Dec 4: the outside-IPEDS rows are done (added before P4, with student loan default rates); the measures and shares are step 5.5; the "scholarships" term is step 5.4 (deferred).
 - **Measures:**
   - a tuition discount rate (f15);
   - a federal-only grant share of revenue: today's ratio covers federal, state and local together (f04);
@@ -100,7 +104,7 @@ These gaps exist whatever the architecture, and the issues showed them:
 - **A "scholarships" term:** today the word appears only in glossary definitions.
 - **Five outside-IPEDS rows:** credit ratings (f23), indirect cost rates (f25), deferred maintenance (f26), first-generation status (g28), LGBTQ status (g29).
 
-**Issue: coded answers can't be found or filtered** (added Dec 2, 2026, from manual testing). "Is Yale test optional?", "How many schools are test optional?" and "Which schools make the SAT or ACT optional?" all fail, though IPEDS has the answer: the admissions survey's test-scores item (ADM.ADMCON7), coded 1 = required, 5 = not required but considered if submitted ("test optional institutions"), 3 = not considered ("test blind institutions").
+**Issue: coded answers can't be found or filtered** (added Dec 2, 2026, from manual testing; **fixed by steps 5.1 and 5.2, live Dec 4**: 1,058 test-optional schools, the 7 test-optional Ivies, legacy, test blind and the quarter system all answer). "Is Yale test optional?", "How many schools are test optional?" and "Which schools make the SAT or ACT optional?" all fail, though IPEDS has the answer: the admissions survey's test-scores item (ADM.ADMCON7), coded 1 = required, 5 = not required but considered if submitted ("test optional institutions"), 3 = not considered ("test blind institutions").
 - **Cause:**
   - *Search:* the shortlist reads a measure's name and synonyms, its table title and only the first 300 characters of the long description. It never reads code labels. "Test optional" appears only in a code label, so the search can't find it.
   - *No filter on a coded value:* the database already holds the codebook labels (`value_labels`), but they are used only to show a school's answer ("Does Mount Holyoke provide on-campus housing?" works). Schools can be counted, listed or grouped only by the ~160 characteristics in `school_groups.csv`; the other ~440 coded variables (admissions considerations, most institutional characteristics, flags) can't be used that way.
@@ -111,7 +115,7 @@ These gaps exist whatever the architecture, and the issues showed them:
   4. Show the IPEDS wording in "Interpreted as" ("Test optional (IPEDS: not required for admission, but considered if submitted), fall 2024").
 - **Related, same family of gaps:** net price by family income (the five bands are separate variables, and the shortlist's five-per-table cap cuts the middle ones), and other measures where IPEDS puts a category in the variable name. The first task of step 5 is the diagnosis brief below; its result is one "make the data reachable" design covering all of these.
 
-**Step 5, first task: diagnosis brief "make the data reachable"** (owner, Dec 2, 2026). Diagnose and propose only; no fixes until the owner approves.
+**Step 5, first task: diagnosis brief "make the data reachable"** (owner, Dec 2, 2026; **done**, `docs/reports/PART_A_STEP5_DIAGNOSIS.md`). Kept here as the record of what was asked.
 
 *Known facts (don't rediscover):* the shortlist reads a measure's name and synonyms (weight 3), its table title and the first 300 characters of the description (weight 1), and no code labels; at most 5 measures per table (`PER_TABLE`). The database holds the codebook labels in `value_labels`, used only for display. Groups come from ~160 of the 440 coded variables. The model can ask for up to 2 searches of its own ("search" reply).
 
@@ -146,9 +150,9 @@ These gaps exist whatever the architecture, and the issues showed them:
 
 | Part | What | Status |
 | --- | --- | --- |
-| **5.1** Shortlist tidying (code only) | Fold earlier-year copies of a measure into one entry; keep the 134 admin variables (response status, imputation method) off the shortlist; index code labels (`value_labels`) at low weight | **Keep:** the tools must return the right data for both front doors |
-| **5.2** Codes to the model (code only) | Show each coded measure's codes when it is shortlisted; "Interpreted as" names the exact IPEDS category and the year | **Keep:** fixes test optional, legacy, open admission, housing, calendar |
-| **5.3** Named category sets | Income bands, cohorts, residency × living arrangement, function × type, race and gender rates; the weighted net price (same-population weights only) | **Keep:** shared tool logic |
+| **5.1** Shortlist tidying | Fold earlier-year copies of a measure into one entry; keep the 134 admin variables (response status, imputation method) off the shortlist; index code labels (`value_labels`) at low weight | **Done, live** (dataset revision 739820f9) |
+| **5.2** Codes to the model | Show the codes of school characteristics with 15 codes or fewer when shortlisted; "Interpreted as" names the exact IPEDS category and the year | **Done, live** (fixes test optional, legacy, test blind, calendar) |
+| **5.3** Named category sets | Income bands, graduation rates by race, gender and race by gender (computed from counts), Outcome Measures by entering cohort and Pell status; the weighted net price (same-population weights only) | **Net price and graduation rates built; Outcome Measures being built; deploy pending.** The other families (cost by residency and housing, finance by function, admissions by gender, age) are deferred to version 3 (owner, Dec 4) |
 | **5.4** Everyday words | Reviewed words for finance by function, Outcome Measures, scholarships | **Deferred:** Claude knows this vocabulary and can search several times. Test first whether it finds these through the MCP prototype; build only if it doesn't, or for version 2's single-shortlist model |
 | **5.5** Remaining gaps | See below | **Keep, built as shared tool logic** |
 
@@ -163,208 +167,235 @@ These gaps exist whatever the architecture, and the issues showed them:
 | SAT "total" | The sum of section medians isn't the median total score | A rule in the tools: no total; sections shown, with the reason |
 | The three leftover declines ("confirm 151786", "both", "WSU Tech") | Specific to version 2's form-filling | Fix in version 2 if cheap; they largely disappear with Claude as the front end |
 
-Parts 5.1 and 5.2 are code only and can be deployed without a new dataset revision; 5.3 and 5.5 share one revision at the end.
+Step 5.1 turned out to need a dataset revision after all, because its setting lives in `terms.csv`; the start-up guard stopped the mismatched deploy, and a pre-push check (`scripts/dataset_check.py`) now blocks any push whose dictionary differs from the published revision. Each part that changes the dictionary ships with a new revision.
+
+**Also requested, Dec 4:** no year asked = the latest year held, and an offer of the nearest year held when the year asked isn't held; and a share of schools with a coded value (count ÷ the schools that reported that variable, base stated).
 
 ## 5. Trade-offs
 
 - **Cost and speed:** longer calls because of the conversation history; a modest increase, softened by prompt caching. Still far cheaper than version 3 on Sonnet.
-- **Haiku's ability:** whether Haiku uses a whole conversation well is the main unknown. The conversation test set measures it; if it falls short, Sonnet for follow-up turns only is the fallback.
-- **The prompt limit:** the conversation history isn't part of the 2,500-word instruction limit, but the instructions for A and B must fit within it. Removing the merge-related lines should make room.
+- **Haiku's ability:** the baseline (step 2) showed Sonnet no better than Haiku on version 2's form-filling (47 against 46 of 83 turns, at 13 times the cost), so Haiku stays for version 2. The limits that remain are structural, which is part of why version 3 was decided.
+- **The prompt limit:** the single 2,500-word limit was found to be measured on one question only (real prompts averaged about 3,900 words). It was replaced by two limits: a strict cap of 1,520 instruction words, and the shortlist's 90th percentile tracked across runs, flagged above 4,000 words.
 
 ## 6. Steps
 
 Each step ends with a stop for owner review.
 
-1. **Stability (Issue 9):** indexes and a time limit for data queries.
-2. **Measure first:** turn the conversation test set (`docs/reports/stage6/conversation_set_draft.csv`, 27 conversations, conventions approved Nov 29) into tests; baseline run on Haiku and on Sonnet.
-3. **Propose A, B and C** together with the Stop button and progress panel: what changes, which merge steps are removed, the reply-format check, line counts, cost and speed.
-4. **Build A, B and C** as one change order; measure on the conversation set and the full question set, with cost and speed.
-5. **Dictionary gaps (section 4):** the subjects list, women's colleges and similar groups, mergers, SAT rows, how group figures are combined.
-6. **Decide:** if conversations are handled well, carry on with version 2 (Stage 7 items next, as tools where possible). If not, go to the version 3 prototype (Part B, section 13), starting with the local MCP server (section 13.1), with A, B and C already built.
+1. **Stability (Issue 9):** indexes and a time limit for data queries. **Done, live.**
+2. **Measure first:** the conversation test set (31 conversations, 83 turns, 10 held back) as tests; baseline on Haiku and on Sonnet; all evaluation questions in `docs/evaluation/questions.csv`. **Done.**
+3. **Propose A, B and C** together with the Stop button and progress panel. **Done** (`PART_A_3_PROPOSAL.md`).
+4. **Build A, B and C** in parts P1 to P6, each measured. **Done, live Dec 3.**
+5. **Dictionary gaps (section 4):** 5.1 and 5.2 **done, live**; 5.3 net price and graduation rates built, Outcome Measures being built, then a rebuild and deploy, after which 5.3 pauses; 5.4 deferred; 5.5 to be built as shared tool logic for both versions.
+6. **Decide:** **decided Dec 4, 2026: go to version 3** with the combined design (Part B), starting with the local MCP prototype (V3.0a, sections 13 and 13.1). Version 2 stays live meanwhile, with no new menu operations beyond the work in flight.
 
 ## 7. Decisions for the owner
 
-1. Improve version 2 with A, B and C before any version 3 work: **decided, Nov 29, 2026.**
+1. Improve version 2 with A, B and C before any version 3 work: **decided, Nov 29, 2026; done.**
 2. The seven conventions for the conversation set: **approved, Nov 29, 2026.**
-3. Field-of-study codes in parallel: **done** (four-digit series, Nov 30, 2026); the subjects list is next.
-4. Still open: the subjects list (proposal requested), the Stop button and progress panel design (in step 3), and the cost limit if Sonnet turns out to be needed for follow-ups.
+3. Field-of-study codes and the subjects list: **done** (Nov 30 and P4).
+4. The Stop button and progress panel, feedback and the tester link: **done** (P5).
+5. Haiku stays the model for version 2: **decided** (step 2 baseline).
+6. Step 5 pacing: pause 5.3 after Outcome Measures, then rebuild and deploy: **decided, Dec 4, 2026.**
+7. Go to version 3 with the combined design: **decided, Dec 4, 2026** (Part B).
 
 ---
 
-# PART B. VERSION 3 (ONLY IF PART A ISN'T ENOUGH)
+# PART B. VERSION 3: A CLAUDE CONVERSATION WITH IPEDS DATA
 
-The design below is kept for the decision in step 6. Its tools reuse version 2's operations, and Part A's changes become parts of it.
+*Revised Dec 4, 2026, at the owner's request.* This combines the earlier Part B (a model that talks freely but touches IPEDS only through version 2's tested operations) with an open **query and analysis path**, so that new kinds of questions (shares of schools, correlations, regressions, vague exploratory questions) no longer each need a new operation. The earlier Part B is archived in `docs/archive/V3_PROPOSAL_2026-12-04.md`.
+
+**Why the change.** Version 2 answers by choosing from a fixed menu of operations. Every new kind of question ("what percentage of schools…", "is there a relationship between…", "controlling for size") needs a new operation or rule, so the patching is built into the design. The earlier Part B fixed the conversation but kept the menu, so the patching would have continued behind a better conversation. The owner's goal: "a Claude chat, but using data from IPEDS".
 
 ## 8. What version 3 is
 
-A conversation with a capable model that **can talk freely but can only touch IPEDS through version 2's tested tools.** The model decides what to look up, in what order, and how to explain it. The code decides every number and every fact about the data.
+A conversation with Claude that answers IPEDS questions on **two paths**:
 
-What stays exactly as in version 2:
-1. **The AI never produces a number or writes SQL.** Every figure comes from a version 2 operation.
-2. **Code decides facts about the data:** which years are held, whether IPEDS collects something, which schools are in a group.
-3. **Conventions live only in the dictionary.**
-4. **No rules for one phrasing.**
-5. **Every statement can be checked**, now enforced on the whole reply, not just a template.
+1. **The tested path (preferred):** version 2's operations as tools, for standard questions: lookups, trends, rankings, lists, breakdowns, group figures, counts and school-against-group comparisons, everything the evaluation sets cover. Figures are computed by tested code that applies the dictionary's conventions.
+2. **The analysis path (for everything the menu can't do):** read-only SQL on a clean data layer, and a sandboxed Python environment, for shares, correlations, regressions, custom groupings and multi-step analysis. The model writes the query and the code; the conventions are provided as views and functions, so the correct path is the easy one.
+
+**Principles:**
+1. **Every number comes from executed code:** a tested operation, or a query or analysis the user can see. Never from the model's memory or from arithmetic in its prose. (This replaces version 2's "the AI never writes SQL".)
+2. **Tested path first:** when a tested operation can answer, the model must use it. The analysis path is for what the menu can't do.
+3. **Every answer says which path produced it.** Analysis-path answers are labelled "custom analysis" and show the query and code in "How I got this answer".
+4. **Code decides facts about the data:** which years are held, whether IPEDS collects something, which schools are in a group, which schools answer a survey item. Tools return these facts; the model doesn't decide them.
+5. **Conventions live in the dictionary and the data layer** (views and functions), not in the model's instructions. No rules for one phrasing.
+6. **Every statement can be checked** (section 9.5).
+
+| | Tested path only (earlier Part B) | Query only | **Both (this design)** |
+| --- | --- | --- | --- |
+| Conversation (memory, follow-ups, explaining answers) | Yes | Yes | Yes |
+| A new kind of question | Needs a new operation | A new query | A new query |
+| Standard questions | Tested, reliable | Model-written each time, so less reliable | Tested, reliable |
+| How it fails | Declines | Plausible but wrong query | Declines rarely; analysis answers can be wrong, so they are labelled and shown |
 
 ## 9. How it works
 
 ### 9.1 The conversation loop
 
 Each turn:
-1. The model reads the whole conversation so far: questions, its own earlier replies, the tools it called and their results, and any offers still open.
-2. It decides what to do: answer, ask, call one or more tools, or offer alternatives.
-3. Each tool call goes through version 2's code, which checks it and returns a result with its source.
+1. The model reads the conversation so far: questions, its replies, the tools it called and their results, and any open offers.
+2. It decides what to do: answer, ask, call tools, or offer alternatives. For data, it tries the **tested path first**; it uses the analysis path only when no tested operation fits.
+3. Each tool call goes through code, which checks it and returns a result with its source.
 4. The model writes the reply around the results.
-5. **A grounding check** runs on the reply before the user sees it (section 9.3). A reply that fails is corrected or replaced by a plain version written by code.
-6. The page shows the tables and charts exactly as version 2 draws them, from the tool results, with the model's text around them.
+5. **The grounding check** (section 9.5) runs on the reply before the user sees it. A reply that fails is corrected or replaced by a plain version written by code.
+6. The page shows tables and charts from the tool results, with the model's text around them, and "How I got this answer" lists the path, the tools called and, for analysis, the query and code.
 
-### 9.2 The tools: version 2's workflow, wrapped
+### 9.2 Tested-path tools (version 2's workflow, wrapped)
 
 | Tool | What it does | From version 2 |
 | --- | --- | --- |
-| **find_measures** | Searches the dictionary for measures that fit a description; returns tags, titles, years held, notes | The shortlist search, misspellings, synonyms |
-| **find_schools** | Finds schools, nicknames and groups; returns IDs, official names, group definitions and sizes | The school directory, groups, comparison groups |
-| **get_data** | Runs one structured request (look up, compare, trend, rank, list, breakdown, group figure, split, count, school against group) and returns the table, how it was combined, how many schools, the years, notes and sources | The request, resolve, fetch and show steps |
-| **years_held** | Which years a measure is held, including earlier-year columns | Part 6.0 |
-| **explain** | A concept, glossary entry or measure definition, labelled with its source | Part 5f |
-| **what_exists** | What IPEDS has on a topic, what it doesn't collect (outside_ipeds), and where to look instead | The "what data exists" step, outside_ipeds.csv |
-| **about_answer** | What an earlier result contains: group, filters, number of schools, years, how it was combined, source | New, read from the stored result |
-| **web_search** (later) | Learns what an unfamiliar term means; proposes a list of schools for the user to confirm | Stage 7 |
-| **calculate** (later) | Ratios, differences, percent change and shares of measures, built and checked by code | Stage 7's formula field |
+| **find_measures** | Searches the dictionary (with code labels) for measures that fit a description; returns tags, titles, years held, codes, notes | The shortlist search, improved in step 5 |
+| **find_schools** | Finds schools, nicknames, main campuses and groups; returns IDs, official names, group definitions and sizes | The school directory, groups, the main-campus rule |
+| **get_data** | Runs one structured request (look up, compare, trend, rank, list, breakdown, group figure, split, count, share of reporting schools, school against group), with schools shown and years shown | The request, resolve, fetch and show steps |
+| **years_held** | Which years a measure is held, and the latest | Part 6.0 and the year rules |
+| **explain** | A concept, glossary entry, measure definition or code label, labelled with its source | Part 5f, `value_labels` |
+| **what_exists** | What IPEDS has on a topic, what it doesn't collect (`outside_ipeds`), and where to look instead | The "what data exists" step |
+| **about_answer** | What an earlier result contains: group, filters, number of schools, years, how it was combined, source | Part A's memory of results |
 
-Every tool runs version 2's existing checks: only real measures and schools, the dictionary's conventions applied in the usual order, years decided by code. The tools can't do anything version 2 can't already do safely. They make it available to a model that can use it flexibly.
+### 9.3 Analysis-path tools (new)
 
-### 9.3 Grounding, enforced by code
+| Tool | What it does | Safeguards |
+| --- | --- | --- |
+| **describe_data** | The clean data layer's views: columns in plain words, universe, years, codes, and which convention functions apply | Generated from the dictionary |
+| **run_query** | Read-only SQL on the clean data layer; returns the rows and the SQL | Read-only connection; time limit (as Part A, 20 s); row cap; only the clean layer's views |
+| **analyze** | Python in a sandbox (pandas, numpy, statsmodels, charts) on query results: shares, correlations, regressions, distributions | No network, no files beyond the session; time and memory limits; code and output returned |
+| **examples** | Verified example queries from the evaluation sets, matched to the question | Each example's answer checked against a known figure |
 
-1. **Numbers:** every number in the reply must appear in a tool result from this conversation (years, counts of schools and the user's own numbers excepted). This extends version 2's summary check to the whole reply.
-2. **Claims about IPEDS:** a statement that IPEDS does or doesn't collect something must come from what_exists or explain. The model can't decide that on its own.
-3. **Three kinds of statement, visibly distinct:** IPEDS data (from get_data), IPEDS documentation (from explain and what_exists), and general context (the model's own knowledge, labelled as such, never containing a number).
-4. **No causal claims from IPEDS data:** the model describes; it doesn't explain why rates differ unless a source says so.
-5. **Every figure carries its source,** shown under the table as now.
+### 9.4 The clean data layer (built on step 5)
 
-### 9.4 Conversation memory
+The analysis path's accuracy depends mostly on how the data is presented, not on the model's SQL skill: most errors on realistic databases are knowledge errors (the wrong column, population or code), not syntax. So IPEDS's quirks are resolved once, in views and functions, instead of being left to the model:
+- **Long format:** one row per school and year (and category where relevant), with plain column names; the year is a column, not part of a variable name; earlier-year copies resolved.
+- **Public and private variants merged:** one column where IPEDS has a public and a private version with the same title (e.g. net price `NPIS…`/`NPT…`), with the form noted.
+- **Codes labelled:** coded answers carry their IPEDS label (`value_labels`) and everyday words.
+- **Category sets as columns:** income band, race/ethnicity, gender, cohort (step 5.3).
+- **Universe flags:** reports admissions criteria, Title IV status, main campus, degree-granting, and so on, so a share uses the right base.
+- **Convention functions:** latest year held; a rate pooled from counts; mean per school; weighted net price (same-population weights); share of reporting schools; main campus; group members.
+- Built in stages, starting with the most-asked areas (admissions, enrollment, completions, graduation rates, net price and cost, finance core, staff).
 
-The model sees the full conversation, including its own tool calls and results. So:
-- **Offers are remembered:** "yes" or "the second one" refers back to what it said.
-- **It can answer about its own answers:** about_answer reads the stored result.
-- **Follow-ups need no merge rules:** the model writes a new complete request, informed by everything before. Version 2's merge steps (no_measure, plus_schools, replace-or-add, kept-schools) go away.
-- Long conversations are trimmed to the most recent turns plus a summary of earlier ones, within a set size.
+### 9.5 Grounding and checks, enforced by code
 
-### 9.5 The model
+1. **Numbers:** every number in the reply must appear in a tool result from this conversation (tested or analysis), years, counts of schools and the user's own numbers excepted.
+2. **Claims about IPEDS:** a statement that IPEDS does or doesn't collect something must come from what_exists or explain.
+3. **Path and code shown:** analysis answers are labelled "custom analysis", with the query and code available in "How I got this answer".
+4. **Automatic checks on analysis queries:** the universe and, for shares, the denominator are stated; years are not mixed within a figure; rates are pooled from counts, never averaged (an average over a rate column is flagged); small groups carry the small-cohort warning; regressions report n and fit, and use association language.
+5. **No causal claims** from IPEDS data; correlation and regression results are described as associations.
+6. **Every figure carries its source.**
 
-Version 3 needs a model that's good at conversation and at choosing tools. That's likely **Sonnet**, with Haiku kept for simple single lookups if the measurements support it. The choice is made from the conversation test set, not by assumption (section 13).
+### 9.6 Conversation memory
+
+The model sees the full conversation, including its tool calls and results. So offers are remembered, it can answer about its own answers (about_answer), follow-ups need no merge rules, and long conversations are trimmed to the recent turns plus a summary.
+
+### 9.7 The model
+
+The loop and the analysis path need a capable model: **Sonnet** likely, **Opus** for complex analysis if measurements support it, and possibly Haiku for simple tested-path lookups. Chosen from measurements on the evaluation sets, not by assumption.
 
 ## 10. What it achieves
 
-### 10.1 The issues, fixed by the structure rather than case by case
+### 10.1 The issues, fixed by the structure
 
 | Issue | How version 3 handles it |
 | --- | --- |
-| 1. A forgotten offer; half a question dropped | The model sees its own offer; it answers Mount Holyoke's rate and asks which schools count as women's colleges, in one reply |
-| 2. No alternative for econ PhD enrollment | what_exists says enrollment by major isn't collected; the model offers research doctorates in economics and runs it on "yes" |
-| 3. Degrees by field of study | A dictionary gap: the field-of-study codes must be set up either way (section 4); then find_measures and get_data handle it |
-| 4. "Is this a total?" | about_answer: "That's the total across 1,6xx private nonprofit schools; the average per school is $X" |
-| 5. How many campuses | what_exists: IPEDS doesn't count campuses; the model offers the colleges that merged into CT State |
-| 6. SAT 1450, "can I get in?" | The model explains that IPEDS can't predict admission and has no total SAT, and offers where the user's section scores fall at each school |
+| Forgotten offers; half a question dropped; "is this a total?" | Memory and about_answer (Part A's changes, now natural) |
+| No alternative offered (econ PhD enrollment) | what_exists, then the nearest measure offered and run on "yes" |
+| "No data for 2025" when no year was asked | years_held returns the latest year; the model uses it and says so |
+| "What percentage of schools are test optional?" | get_data's share of reporting schools, or a query using the universe flag, with the base stated |
+| Correlations, regressions, "controlling for size" | The analysis path, labelled, with query and code shown |
+| Vague, exploratory questions | The model asks what is meant, explains what IPEDS can show, and proposes measures |
 
 ### 10.2 New things users can do
 
-1. **Explore without knowing the terms:** "I'm interested in how well colleges serve first-generation students." The model asks what they mean, explains what IPEDS can and can't show, and proposes measures.
-2. **Multi-part and multi-step questions:** "Compare Smith's graduation rate and net price with other women's colleges, then show which improved most since 2015": several tool calls, shown as a short plan first when it's long.
-3. **Ask about any answer:** what was included, how it was calculated, why a school is missing, what a footnote means.
-4. **Get the nearest answer, not a dead end:** when the exact figure isn't in IPEDS, the closest figure IPEDS has, with what's different about it.
-5. **Have results explained:** what a measure does and doesn't capture, comparability breaks, provisional data, all from documentation.
-6. **Plan research:** which IPEDS measures fit a research question, their limits, and which years are comparable (items 46 and 47 of the plan, now natural).
+1. **Explore without knowing the terms**, and have measures suggested for a goal.
+2. **Multi-step questions**, with a short plan shown first when long.
+3. **Ask about any answer:** what was included, how it was calculated, why a school is missing.
+4. **Get the nearest answer, not a dead end.**
+5. **Analyse:** shares, distributions, correlations, regressions and custom groupings, with the method shown.
+6. **Plan research:** which measures fit a question, their limits, and which years are comparable.
+
+### 10.3 Where the accuracy comes from
+
+- **Tested path:** as version 2, measured by the existing evaluation sets.
+- **Analysis path:** the clean data layer, the convention functions, verified examples, the automatic checks and visible code; measured by a new **analysis set** (shares, correlations, regressions, custom groups) with answers computed independently and checked by the owner.
+- The realistic ceiling for the analysis path is a capable analyst who is usually right and shows the work, not a vetted report. Answers are labelled accordingly.
 
 ## 11. What stays, what changes, what goes
 
-**Stays (most of version 2):**
-- the database, the dictionary and DECISIONS.md;
-- the operations, the resolve rules and the year rules;
-- the page, the tables, the charts and the downloads;
-- the question log and the Google Sheet;
-- the spending guard;
-- hosting on Render;
-- the 390 code tests.
+**Stays:**
+- the database, the dictionary and DECISIONS.md, now also feeding the clean data layer;
+- version 2's operations, resolve rules and year rules, as the tested path;
+- the page, tables, charts and downloads; the question log, the feedback tab and the tester link; the spending guard; hosting on Render;
+- the code tests and the evaluation sets.
 
 **Changes:**
-- **the interpret step** becomes the conversation loop;
-- **the reply format** becomes the tool definitions;
-- **user messages** are written by the model under the grounding check, instead of only by code templates. Code still writes the facts: a decline reason, a years-held statement, a convention statement.
+- the interpret step becomes the conversation loop;
+- the principle "the AI never writes SQL" becomes "every number comes from executed code, tested path preferred";
+- user messages are written by the model under the grounding check; code still writes the facts.
 
 **Goes:**
-- the follow-up merge rules;
-- the "closest matches" word list;
-- the instruction lines added to steer Haiku's form-filling (the prompt at 2,496 of 2,500 words).
+- the follow-up merge rules, the "closest matches" word list and the instruction lines that steer form-filling;
+- **new menu operations:** after Part A and step 5, new kinds of questions go to the analysis path instead of new operations.
 
 ## 12. Risks and safeguards
 
 | Risk | Safeguard |
 | --- | --- |
-| Fluent but wrong answers | The grounding check on every reply; numbers only from tools; IPEDS coverage claims only from knowledge tools |
-| Descriptive results read as causal | An instruction, plus review in testing; general context labelled |
-| Harder testing | The conversation set becomes the main measure, graded on the full exchange: right tools, right figures, right statements, and the page. The existing question set and code tests stay |
-| Cost per question rises | Sonnet costs roughly 10 to 20 times Haiku per call, and a turn may call several tools. Estimate: about 2 to 6 cents a turn, to be measured. The spending guard caps the day; prompt caching cuts repeated context |
-| Slower turns | Several tool calls per turn: probably 5 to 15 seconds. The status line shows progress; limits to be set from measurements |
-| The model wanders | Tools are the only way to data; a cap on tool calls per turn; the loop ends with an answer or a question |
+| A plausible but wrong analysis query (wrong denominator, mixed years, averaged rates) | The clean data layer and convention functions; verified examples; automatic checks (section 9.5); query and code shown; labelled "custom analysis"; the analysis set run regularly |
+| The model uses the analysis path when a tested operation fits | Instruction plus a check: questions the tested path covers are flagged if answered by a query; measured on the evaluation sets |
+| Fluent but wrong text | The grounding check on every reply; numbers only from tools; coverage claims only from knowledge tools |
+| Associations read as causes | Association language required; general context labelled; review in testing |
+| Unsafe queries or code | Read-only database; views only; time and row limits; Python sandbox with no network |
+| Cost per question rises | Sonnet costs roughly 10 to 20 times Haiku per call, and analysis turns call several tools: perhaps a few cents a turn, to be measured. The spending guard caps the day; prompt caching cuts repeated context |
+| Slower turns | Probably 5 to 20 seconds for analysis; the progress steps and Stop button (Part A) show and control it |
+| Harder testing | The conversation set, the question set and the new analysis set, graded on the full exchange |
 
-Costs and times above are estimates. The prototype (section 13) measures them before anything is decided.
+Costs and times are estimates; the prototype measures them first.
 
 ## 13. How to build it, in stages
 
-Version 2 stays live throughout. Each stage ends with a measurement against version 2, and the owner decides whether to continue.
+Version 2 stays live throughout. Each stage ends with a measurement, and the owner decides whether to continue.
 
 | Stage | What | Gate |
 | --- | --- | --- |
-| **V3.0 Prototype** (small) | The loop; four tools wrapped (find_measures, find_schools, get_data, explain); the number check; run locally on the conversation test set, on Sonnet and Haiku | Clearly better than version 2 on conversations, at an acceptable cost and speed. If not, stop and fix version 2 within its design instead |
-| **V3.1 Grounding and memory** | All five grounding rules; offers and about_answer; the page integration (tables and charts from tool results, text around them) | Grounding check passes on every turn of the conversation set; no number without a source |
-| **V3.2 Knowledge tools** | what_exists and years_held; the section 4 dictionary work (CIP, groups, mergers, SAT, how figures are combined) | The six issues and their variants pass |
-| **V3.3 Stage 7 as tools** | web_search with confirmed lists; calculate; comparing and suggesting measures | The Stage 7 questions pass |
-| **V3.4 Switch** | Hosting the new version; the switch test (conversation set, success test, real users' questions, speed and cost on the host, owner test) | Switch the live link; version 2's code remains as the way back |
+| **V3.0a MCP prototype** (small) | The shared tools module: find_measures, find_schools, get_data (tested path), plus describe_data and run_query on a first slice of the clean data layer (admissions, enrollment, graduation rates, net price); a local MCP server connected to the owner's Claude Desktop. The owner tries it, including correlation and vague questions; the conversation set and a first analysis set are run through it | Tested-path questions at least as good as version 2; analysis answers mostly right, with errors visible in the shown query; the owner's judgment |
+| **V3.0 App prototype** | The conversation loop with the Claude Agent SDK; the analyze sandbox; the grounding check and the analysis checks; locally, on Sonnet (and Opus for analysis) | Clearly better than version 2 on conversations; analysis set accuracy acceptable; cost and speed acceptable |
+| **V3.1 Clean data layer, full** | All most-asked areas as views; convention functions complete; verified examples from the evaluation sets | Analysis set passes at the agreed level; no tested-path regression |
+| **V3.2 Knowledge and page** | what_exists, years_held, about_answer; tables and charts from tool results; "How I got this answer" with path, query and code | The issues in section 10.1 and their variants pass |
+| **V3.3 Stage 7 as tools** | web_search with confirmed lists; comparing and suggesting measures | The Stage 7 questions pass |
+| **V3.4 Switch** | Hosting; the switch test (all evaluation sets, real users' questions, speed and cost on the host, owner test) | Switch the live link; version 2's code remains as the way back |
 
-The prototype is the decision point. It costs a fraction of a stage and answers the real question: does a conversational model with version 2's tools handle your conversations well enough to justify the change?
+### 13.1 Two front doors on one set of tools (owner decision, Dec 2, 2026)
 
-### 13.1 Two front doors on one set of tools: an MCP server first, then the app (owner decision, Dec 2, 2026)
-
-The owner wants both: an **MCP server** (IPEDS tools that Claude itself calls, inside the Claude app) and the **version 3 app** (her own page, open to anyone with the link). Both use the same tools, built once:
+The owner wants both an **MCP server** (IPEDS tools that Claude itself calls, inside the Claude app) and the **version 3 app** (her own page, open to anyone with the link). Both use the same tools and the same clean data layer, built once:
 
 ```
-        version 2's code (dictionary, schools, get figures, conventions)
-                                 |
-                      the tools (one module): find_measures,
-                  find_schools, get_data, explain, what_exists, ...
-                       /                              \
-             MCP server                           version 3 app
-       (Claude's app is the chat)         (Agent SDK loop + the owner's page)
+        version 2's code + the clean data layer (dictionary, schools, conventions)
+                                  |
+            the tools: tested path (find_measures, find_schools, get_data, ...)
+                       analysis path (describe_data, run_query, analyze, examples)
+                        /                                   \
+              MCP server                               version 3 app
+        (Claude's app is the chat)             (Agent SDK loop + the owner's page)
 ```
 
-Every fix to the tools (step 5's code labels and income bands, for example) improves both, and one evaluation set tests both. Because the MCP route has no grounding check on Claude's reply, **definitions and calculations must live in the tools**, never left to Claude's arithmetic or memory; vocabulary can be left to Claude. Step 5 was re-scoped on that rule (section 4).
+Every fix to the tools or the data layer improves both, and one set of evaluations tests both. Definitions and calculations live in the tools and the data layer, never in Claude's memory or prose arithmetic; vocabulary can be left to Claude (step 5 was re-scoped on this rule, section 4).
 
 | | MCP server | Version 3 app |
 | --- | --- | --- |
-| The tools | Built (shared) | The same tools |
-| Conversation loop, memory, offers | Claude's app does it | Built, with the Claude Agent SDK providing the loop |
+| The tools and data layer | Shared | Shared |
+| Conversation loop, memory, offers | Claude's app | Built with the Claude Agent SDK |
 | Page: chat, tables, charts, Stop, feedback | Claude's app | Built; much reused from version 2 |
-| **Grounding check on every reply** | **Not possible:** the reply is written inside Claude's app, out of reach of the code. Tools guarantee what they return, and tool descriptions instruct Claude to state only returned figures, but a stray number can't be blocked | Built (section 9.3): every reply passes the check before the user sees it |
+| **Grounding check on every reply** | **Not possible:** the reply is written inside Claude's app. Tools guarantee what they return, and tool descriptions instruct Claude to state only returned figures and to show queries, but a stray number can't be blocked | Built (section 9.5) |
 | Cost guard, question log, tester link | Not needed: users use their own Claude | Built; reused from version 2 |
-| Who it suits | The owner and expert users (IR staff) who can judge answers; needs a Claude plan with custom connectors (check current plans) | The public, where the guarantee matters |
-| Rough effort | Days | Weeks |
+| Who it suits | The owner and expert users (IR staff) who can judge answers and read a query; needs a Claude plan with custom connectors (check current plans) | The public, where the checks matter |
+| Rough effort | Days for the prototype | Weeks |
 
-**Hosting the MCP server:**
-1. **Locally first:** runs on the owner's PC beside the database, connected to Claude Desktop or Claude Code by a configuration entry. Only the owner uses it; no extra cost beyond her Claude plan. Needs the official MCP package for Python, installed in `.venv` with her approval.
-2. **Online later:** on Render, either inside the existing service (sharing its disk and database, since a Render disk attaches to one service only) or as its own service with its own disk and database copy. Users add its web address as a custom connector in Claude. Read-only public data, so no logins; the same safeguards as the app (time limit per query, cap on requests).
-
-**Order:**
-1. Finish Part A and step 5 (the "make the data reachable" work is needed under every design).
-2. **V3.0a, the MCP prototype:** the shared tools module with three tools (find_measures, find_schools, get_data), a local MCP server, connected to the owner's Claude Desktop. The owner tries it for a few days, and the conversation test set is run through it.
-3. If it beats version 2 on the owner's questions: host the MCP server online, and build the version 3 app (V3.0 onwards) on the same tools.
+**Hosting the MCP server:** locally first, on the owner's PC beside the database, connected to Claude Desktop or Claude Code (the official MCP package for Python, installed in `.venv` with her approval). Online later, on Render, inside the existing service (a Render disk attaches to one service only) or as its own service with its own disk; users add its address as a custom connector. Read-only public data, so no logins; the same safeguards as the app.
 
 ## 14. Decisions for the owner
 
-1. **Go ahead with the V3.0 prototype?** Recommended: yes. It's small, and version 2 stays live.
-2. **Model:** let the prototype measure Sonnet against Haiku, then decide. Recommended: yes.
-3. **Cost ceiling:** what's acceptable per turn and per day? The spending guard is $2 a day now. With Sonnet, that's about 40 to 100 turns a day.
-4. **Section 4 dictionary work:** start it now, in parallel, since it's needed either way? Recommended: yes, starting with field-of-study codes.
-5. **The conversation test set:** answer the seven conventions in `conversation_set_notes.md`, and extend the set with the six issues and their variants, as the measure for the prototype.
-6. **Stage 7:** fold its items into V3.3 as tools, instead of building them into version 2. Recommended: yes.
-7. **Two front doors (decided Dec 2, 2026):** build both an MCP server and the version 3 app on one shared tools module, starting with the local MCP prototype (V3.0a, section 13.1).
+1. **The combined design** (tested path preferred, analysis path for the rest): decided Dec 4, 2026.
+2. **Two front doors** (MCP server and app on shared tools): decided Dec 2, 2026.
+3. **Pause new menu operations** in version 2 after the work in flight (Outcome Measures, the year and share fixes, and step 5.5 as shared tool logic): **decided, Dec 4, 2026.**
+4. **Go ahead with V3.0a**, the MCP prototype with the query tool on a first slice of the clean data layer: recommended, after the step 5.3 deploy. How the clean data layer is built (views over the raw tables, generated from the dictionary) is to be revisited with a worked example before V3.0a starts.
+5. **The analysis set:** about 30 questions (shares, correlations, regressions, custom groups) with answers computed independently and reviewed by the owner, as the measure for the analysis path.
+6. **Model and cost ceiling:** let the prototypes measure Sonnet and Opus; then set the cost per turn and per day (the guard is $2 a day now).
+7. **Stage 7:** fold its items into V3.3 as tools. Recommended: yes.

@@ -174,8 +174,8 @@ def render(short, question, searches=None, searches_left=0, turns=(), offers=())
     section("rows", ["Category rows (tag | label | for measures):"] +
             [f"  {r['tag']} | {r['label']} | {', '.join(r['for'])}" for r in short["rows"]])
     section("sets", ["Breakdown sets (tag | set | for measures | held at):"] +
-            [f"  {s['tag']} | {s['set']} | {', '.join(s['for'])} | {s.get('held') or 'the measure row chosen'}"
-             for s in short["sets"]])
+            [f"  {s['tag']} | {s['set']} | {', '.join(s['for'])} | {s.get('held') or 'the measure row chosen'}" +
+             (f" | {s['parts']}" if s.get("parts") else "") for s in short["sets"]])
     section("outside", ["Outside IPEDS (tag | topic):"] + [f"  {o['tag']} | {o['topic']}" for o in short["outside"]])
     section("explain", ["Explanations, for define only (tag | concept or glossary term | start of the text):"] +
             [f"  {c['tag']} | {c['concept']} | {c['explanation'][:100]}" for c in short.get("concepts", [])] +

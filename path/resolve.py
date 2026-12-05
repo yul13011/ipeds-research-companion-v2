@@ -177,6 +177,14 @@ def model_decline(reply, short, d):
             latest = dict(request["year"], span=None, start=None, end=None, last=None, change=False, kind="latest", stated=None)
             closest = dict(text=instead[0], request=without(request, year=latest, topic=None))
         return decline(d, "not collected", request, say=outside[0], pointer=outside[1], log=log, closest=closest)
+    if request and missing == "group" and request["schools"] and request["measures"]:   # the schools named can still be
+        op = request["operation"]                                                     # answered: answer them and say
+        part = without(request, groups=[], peers_of=None,                             # the group is not available, as
+                       operation="schools" if op in ("school_vs_group", "group", "rank", "list") else op)   # an outside
+        got = resolve_request(part, d, short)                                         # topic's rest is (step 5.3)
+        if got["kind"] == "ready":
+            got["plan"]["statements"].append(say(d, "group not available, schools shown"))
+            return dict(got, log=log)
     if request and missing == "group" and request["groups"]:
         got = resolve_request(request, d, short)        # the group's own entry says why it is not available
         if got["kind"] == "decline":
@@ -658,7 +666,7 @@ def schools_shown(request, plan, d):
     if not shown and several and group and op in ("group", "rank", "list") and             0 < len(plan["members"]) <= setting_number(d, "schools shown each by default"):
         shown = "each"
         plan["statements"].append(d.setting("schools shown each by default")[1])
-    if shown == "each" and group and op in ("group", "rank", "list") and (several or op == "group"):
+    if shown == "each" and group and op in ("group", "rank", "list", "schools") and (several or op in ("group", "schools")):
         limit = setting_number(d, "schools shown at most")
         members = plan["members"] | {s["id"] for s in plan["schools"]}
         if len(members) > limit:                        # more than a chart can show (owner decision 2026-12-02)
@@ -1476,9 +1484,105 @@ def series_of(request, m, d, column):
                        request["breakdown"]["set"])
 
 
+def side_by_side(request, plan, d, m, b):
+    """A set whose parts are averages for parts of one population (step 5.3, net price by family income): each part
+    becomes a measure, by kind of school as the total is (each kind's own part columns, measures.csv set_total), with
+    its weighted-average rates row; the parts the request names, or all. Combined only when the request says so."""
+    kinds = m.get("parts") or [m]
+    rows = {}
+    for k in kinds:
+        if not d.one("SELECT 1 FROM breakdown_sets WHERE set_name=? AND \"table\"=? AND total=? AND status='loaded'",
+                     b["set"], k["table"], k["column"]):
+            return decline(d, "breakdown not tested", request, set=b["set"], what=m["name"],
+                           closest=dict(text=f"{m['name']} without the breakdown", request=without(request, breakdown=None)))
+        rows[k["column"]] = d.q('SELECT variable, part_label FROM dict_measures WHERE "table"=? AND breakdown_set=? AND '
+                                "set_total=? ORDER BY rowid", k["table"], b["set"], k["column"])
+    labels = [label for _, label in rows[kinds[0]["column"]]]
+    named = [x for x in b.get("parts") or [] if x in labels]
+    bands = []
+    for i, label in enumerate(labels):
+        if named and label not in named:
+            continue
+        parts = []
+        for k in kinds:
+            got = measure({"id": f"{k['table']}.{rows[k['column']][i][0]}", "row": []}, d, request["year"])
+            if got["kind"] != "ready":
+                return got
+            parts.append(dict(got["measure"], applies_to=k.get("applies_to"), members=k.get("members"), shown_as=label))
+        band = dict(parts[0], name=label, shown_as=label, parts=parts, rates=[r for p in parts for r in p["rates"]]) \
+            if m.get("parts") else dict(parts[0], name=label)
+        bands.append(band)
+    return place_parts(request, plan, d, m, b, bands, labels, words=b["set"], total=m)
+
+
+def place_parts(request, plan, d, m, b, bands, labels, words, total, small=False):
+    """The parts of a side-by-side breakdown into the plan: over years, each part is a measure of its own; otherwise
+    the breakdown, combined only over parts the request names and asks to combine. `words`: the terms.csv message
+    rows' prefix for its wording."""
+    named = [x for x in b.get("parts") or [] if x in labels]
+    if is_trend(request["year"]):
+        plan["measures"] = [dict(x, shown_as=f"{m['name']}, {x['name']}", name=f"{m['name']}, {x['name']}") for x in bands]
+        plan["operation"] = request["operation"] = "group" if plan["members"] is not None and not plan["schools"] else "schools"
+        return None
+    plan["breakdown"] = dict(set=b["set"], stored_as="side by side", bands=bands, total=total, fixed_labels=[], words=words,
+                             combine=bool(b.get("combine")) and len(bands) > 1 and bool(named), small=small,
+                             unknown=[x for x in b.get("parts") or [] if x not in labels], labels=labels)
+    if small:                                           # a part resting on few students says so (owner decision 2026-12-04)
+        threshold = int(re.findall(r"\d+", d.setting("ranking guard")[0])[0])
+        plan["small_cohort"] = dict(threshold=threshold, text=d.setting("small cohort")[1])
+    return None
+
+
+def rate_breakdown(request, plan, d, m, b):
+    """A rate computed from counts (completers over cohort: the numerator and denominator are one count column at
+    two codes) broken down by a tested count set of that column (step 5.3, graduation rates by group): each part's
+    rate is its own completers over its own cohort, the same students. Returns False when the request is not one."""
+    rates = m.get("rates") or []
+    if not rates or m.get("parts") or any(r["method"] != "sum of counts" for r in rates):
+        return False
+    table = rates[0]["numerator"].partition(".")[0]
+    at = lambda rows, v: [dict(r, numerator=f"{table}.{v}", denominator=f"{table}.{v}") for r in rows]
+    if len({r["numerator"] for r in rates}) == 1 and all(r["numerator"] == r["denominator"] for r in rates):
+        columns, column = True, rates[0]["numerator"].partition(".")[2]   # one count column at two codes: a columns set
+        if not d.one("SELECT 1 FROM breakdown_sets WHERE set_name=? AND \"table\"=? AND stored_as='columns' AND total=? "
+                     "AND status='loaded'", b["set"], table, column):
+            return False
+        parts = d.q('SELECT variable, COALESCE(part_label, plain_name, title) FROM dict_measures WHERE "table"=? AND '
+                    "breakdown_set=? AND set_total=? ORDER BY rowid", table, b["set"], column)
+    else:                                       # every count at one code of a category column (Outcome Measures): a
+        columns, (cat, code) = False, (rates[0]["category"], rates[0]["numerator_code"])   # rows set of that column, tested for
+        if not cat or any((r["category"], r["numerator_code"], r["denominator_code"]) != (cat, code, code) for r in rates):
+            return False                                                       # every count the rate reads
+        counts = {p.strip().partition(".")[2].upper() for r in rates for k in ("numerator", "denominator")
+                  for p in r[k].split("+")}
+        tested = {x.upper() for (x,) in d.q("SELECT measure FROM breakdown_sets WHERE set_name=? AND \"table\"=? AND "
+                                             "stored_as='rows' AND \"column\"=? AND total=? AND status='loaded'",
+                                             b["set"], table, cat, str(code))}
+        if not counts <= tested:
+            return False
+        parts = d.q('SELECT part, label FROM breakdown_parts WHERE set_name=? AND "table"=? ORDER BY rowid', b["set"], table)
+        at = lambda rows, v: [dict(r, numerator_code=v, denominator_code=v) for r in rows]
+    labels = [label for _, label in parts]
+    named = [x for x in b.get("parts") or [] if x in labels]
+    beside = d.setting("message", f"{m['name']}: shown beside")[1]     # a second rate at the same codes beside each
+    extra = rate_rows(d, dict(id=f"rate:{beside}", name=beside)) if beside and parts and not columns else []   # part
+    pair = lambda x, v=None: dict(x, beside=dict(x, rates=at(extra, v) if v else extra)) if extra else x
+    bands = [pair(dict(m, id=f"{m['id']}:{v}", name=label, shown_as=label, column=None, rates=at(rates, v)), v)
+             for v, label in parts if not named or label in named]
+    return place_parts(request, plan, d, m, b, bands, labels, words=f"{table} rates", small=True,
+                       total=pair(dict(m, column=None)))   # the total from the same counts as its parts
+
+
 def breakdown(request, plan, d):
     """A named, tested breakdown set, at the fixed values the request asks for."""
     m, b = plan["measures"][0], request["breakdown"]
+    rated = rate_breakdown(request, plan, d, m, b)
+    if rated is not False:
+        return rated
+    kind = d.one('SELECT set_kind FROM dict_measures WHERE "table"=? AND breakdown_set=? AND set_kind IS NOT NULL',
+                 m["table"], b["set"])
+    if kind and kind[0] == "side by side":
+        return side_by_side(request, plan, d, m, b)
     row = d.one('SELECT stored_as, "column", total, fixed FROM breakdown_sets WHERE set_name=? AND "table"=? '
                 "AND (measure=? OR stored_as='columns') AND status IN ('loaded', 'additive')", b["set"], m["table"], m["column"])
     if row is None:

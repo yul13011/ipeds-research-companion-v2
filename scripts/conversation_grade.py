@@ -107,8 +107,9 @@ def check_request(row, requests, text=""):
             why.append(f"operation {req.get('operation')}")
         got = (req.get("measures") or []) + [dict(id=c.get("measure"), row=[]) for c in req.get("conditions") or []
                                               if c.get("measure") not in {m.get("id") for m in req.get("measures") or []}]
-        want = items(row["measures"])
-        if want and (len(got) != len(want) or not all(any(measure_matches(w, m, text) for m in got) for w in want)):
+        wants = [items(w) for w in row["measures"].split("||")]   # whole alternatives with || (step 5.3: one net price
+        if wants[0] and not any(len(got) == len(want) and all(any(measure_matches(w, m, text) for m in got) for w in want)
+                                for want in wants):              # total, or both kinds' totals together)
             why.append("measures " + ", ".join(str(m.get("id")) + "".join(f"[{r.get('column')}={r.get('code')}]" for r in m.get("row") or [])
                                               for m in got))
         ids = {s.get("id") if isinstance(s, dict) else s for s in (req.get("schools") or []) + (req.get("plus_schools") or [])}   # ids alone in older requests

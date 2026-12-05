@@ -857,6 +857,15 @@ class Stage50(unittest.TestCase):
         page = self.ask("Graduation rate for Hispanic-serving institutions. Why not?", reply_decline("other", about="why"), state)
         self.assertTrue(page["message"].startswith("IPEDS has no flag for this group."))
 
+    def test_a_model_decline_of_a_group_with_no_list_answers_the_named_schools(self):
+        # Step 5.3 (owner order 2026-12-04): Haiku declined "women's colleges" with the group dropped from a full request
+        page = self.ask("Mount Holyoke's admission rate against other women's colleges", reply_decline("group", req(
+            "school_vs_group", measures=[M("DRVADM.DVADM01")], groups=["women's colleges"],
+            schools=[S("Mount Holyoke College", 166939)])), {})
+        self.assertEqual(page["kind"], "answer")
+        self.assertEqual([r[0] for r in page["table"]["rows"]], ["Mount Holyoke College"])
+        self.assertIn("only the schools named are shown", json.dumps(page))
+
     def test_school_vs_group_shows_every_named_school(self):
         page = self.ask("Graduation rate at WPI and Drexel beside RIT's peers", reply_request(req(
             "school_vs_group", measures=[M("DRVGR.GBA6RTT")], peers_of=195003,

@@ -91,8 +91,12 @@ def unit_of(m):
 
 
 def count_column(data, ref, category, code, units=None):
-    table, column = ref.split(".")
-    return data.column(table, column, extra={category: code} if category else None, units=units)
+    """{UNITID: count}. A rates.csv count may add columns ("OM.OMENRYI + OM.OMENRAI"): a school missing any is missing."""
+    got = [data.column(t, c, extra={category: code} if category else None, units=units)
+           for t, _, c in (piece.strip().partition(".") for piece in ref.split("+"))]
+    if len(got) == 1:
+        return got[0]
+    return {u: sum(x[u] for x in got) for u in got[0] if all(x.get(u) is not None for x in got)}
 
 
 def school_values(m, data, units=None):
@@ -393,8 +397,86 @@ def school_vs_group(plan, data, result):
         group_rows(dict(plan, measures=[m]), counted, data, result, prefix=(label,))
 
 
+def part_figures(m, ids, data, single):
+    """[(kind suffix, value, students)] for one part of a side-by-side set: a school's own figure and its count, or
+    a group's figure pooled across students (each school's figure weighted by its count, the rates row: owner
+    decision 2026-12-04), once for each kind of school the group holds."""
+    if single:
+        u = next(iter(ids))
+        got = school_counts(m, data).get(u)
+        return [("", school_values(m, data, [u]).get(u), got[1] if got else None)]
+    live = [r for r in m["rates"] if r["members"] is None or r["members"] & ids]
+    rows = group_figure(dict(m, rates=live, method=None), ids, data)
+    return [(f" ({r['applies_to']})" if len(live) > 1 and r["applies_to"] else "", g["value"], g["denominator"] or None)
+            for r, g in zip(live, rows)]
+
+
+def side_by_side(plan, data, result):
+    """A side-by-side set (step 5.3): each part with its students beside it, the parts asked for combined when the
+    request says so (only over parts with students, naming any left out), then the total last."""
+    b, db = plan["breakdown"], data.db
+    msg = lambda key, **f: say(db, f"{b.get('words') or b['set']}: {key}", **f)
+    single = bool(plan["schools"])
+    targets = [(s["name"], {s["id"]}) for s in plan["schools"]] or [(plan.get("scope_name") or plan["scope"], plan["members"])]
+    value_heading, count_heading = plan["measures"][0].get("shown_as") or plan["measures"][0]["name"], msg("count")
+    beside = "beside" in b["total"]                     # a second rate beside each part, labelled (terms.csv)
+    headings = (value_heading, count_heading) + ((msg("beside heading"),) if beside else ())
+    w = len(headings)
+    result["columns"] = [msg("heading")] + [h if len(targets) == 1 else f"{name}, {h}" for name, _ in targets for h in headings]
+    blank, unit = msg("blank"), unit_of(b["total"])
+    rows = {}
+    for band in b["bands"] + [b["total"]]:
+        label = band["name"] if band is not b["total"] else msg("total")
+        for name, ids in targets:
+            second = part_figures(band["beside"], ids, data, single) if beside else None
+            for i, (suffix, value, students) in enumerate(part_figures(band, ids, data, single)):
+                row = rows.setdefault(label + suffix, [label + suffix] + [None] * (w * len(targets)))
+                at = 1 + w * [n for n, _ in targets].index(name)
+                row[at] = cell(value, unit) if value is not None else (blank if students == 0 else None)
+                row[at + 1] = cell(students, "count") if students is not None else None
+                if second and second[i][1] is not None:
+                    row[at + 2] = cell(second[i][1], unit)
+                small = plan.get("small_cohort") if b.get("small") and band is not b["total"] else None
+                if small and students and students < small["threshold"]:       # owner decision 2026-12-04
+                    result["warnings"].append(msg("small", part=label + suffix, school=name, count=f"{students:,}",
+                                                  threshold=small["threshold"]))
+    total_rows = [k for k in rows if k.startswith(msg("total"))]
+    result["rows"] += [r for k, r in rows.items() if k not in total_rows]
+    if b["combine"]:                                   # each kind of school on its own: one population each
+        names = ", ".join(x["name"] for x in b["bands"])
+        combined = {}
+        for name, ids in targets:
+            at = 1 + w * [n for n, _ in targets].index(name)
+            sums = {}
+            for band in b["bands"]:
+                second = part_figures(band["beside"], ids, data, single) if beside else None
+                for i, (suffix, v, n) in enumerate(part_figures(band, ids, data, single)):
+                    top, bottom, left_out, top2 = sums.setdefault(suffix, [0, 0, [], 0])
+                    if v is None or not n:
+                        left_out.append(band["name"])
+                    else:                               # pooled over the same students: each part's rate times its cohort
+                        sums[suffix][:2] = [top + v * n, bottom + n]
+                        got2 = second[i][1] if second else None     # missing is never zero: one missing part
+                        sums[suffix][3] = None if top2 is None or got2 is None else top2 + got2 * n   # leaves it blank
+            for suffix, (top, bottom, left_out, top2) in sums.items():
+                row = combined.setdefault(suffix, [msg("combined", parts=names) + suffix] + [None] * (w * len(targets)))
+                row[at:at + 2] = [cell(top / bottom, unit) if bottom else None, cell(bottom, "count") if bottom else None]
+                if beside and bottom and top2 is not None:
+                    row[at + 2] = cell(top2 / bottom, unit)
+                if left_out and bottom:
+                    result["notes"].append(msg("left out", who=name + suffix, parts=", ".join(left_out)))
+        result["rows"] += list(combined.values())
+    elif len(b["bands"]) > 1 and len(b["bands"]) < len(b["labels"]) and msg("not combined"):
+        result["notes"].append(msg("not combined"))     # a set with fixed edges (income bands) says why
+    if b["unknown"]:
+        result["notes"].append(msg("unknown parts", asked=", ".join(b["unknown"])))
+    result["rows"] += [rows[k] for k in total_rows]
+
+
 def breakdown(plan, data, result):
     m, b = plan["measures"][0], plan["breakdown"]
+    if b["stored_as"] == "side by side":
+        return side_by_side(plan, data, result)
     units = [s["id"] for s in plan["schools"]] or None
     if b["stored_as"] == "rows":
         def part_values(code):

@@ -221,6 +221,31 @@ class Serve(unittest.TestCase):
                 serve.main()
             warm.assert_not_called()
 
+    def test_the_pre_push_check_reads_a_table_page_by_page(self):
+        # scripts/dataset_check.py reads the published database's _dictionary_state by range requests; here the same
+        # page reader reads a local file with enough rows for interior pages and long values for overflow pages.
+        import sqlite3
+        import dataset_check
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "db.sqlite"
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE other (x)")
+            db.execute("CREATE TABLE _dictionary_state (item TEXT, fingerprint TEXT)")
+            rows = [(f"text:t{i}", hashlib.sha1(str(i).encode()).hexdigest() * (300 if i % 50 == 0 else 1)) for i in range(2000)]
+            db.executemany("INSERT INTO _dictionary_state VALUES (?, ?)", rows)
+            db.commit()
+            db.close()
+            raw = path.read_bytes()
+            got = dataset_check.Remote(lambda o, n: raw[o:o + n]).table("_dictionary_state")
+            self.assertEqual([tuple(r) for r in got], rows)
+
+    def test_the_pre_push_check_stops_on_a_difference(self):
+        import dataset_check
+        with mock.patch.object(dataset_check, "check", return_value=["terms.csv: differs"]):
+            self.assertEqual(dataset_check.main(["abc"]), 1)
+        with mock.patch.object(dataset_check, "check", return_value=[]):
+            self.assertEqual(dataset_check.main(["abc"]), 0)
+
     @unittest.skipUnless(config.LOCAL_DB.exists(), "local database not built")
     def test_the_local_database_matches_the_dictionary_folder(self):
         self.assertEqual(serve.dictionary_mismatch(config.LOCAL_DB, config.DICTIONARY), [])

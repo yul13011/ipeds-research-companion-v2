@@ -36,6 +36,8 @@ One row per IPEDS variable in any of the ten releases: the 2,599 of the 2024-25 
 - `breakdown_set`: filled when this column is one part of a breakdown stored as columns, such as "By race and ethnicity" or "By gender". All the columns of one table with the same name form the set.
 - `years_available`: for a retired variable, the releases it appeared in. The build works out every measure's years from the data (table `measure_years`); this column is for reading.
 - `set_total`: the column that the parts add up to, or `sum of parts` when the data has no total column. The build tests that the parts add up on every row; a set that fails is not loaded.
+- `set_kind`: blank for a set whose parts add up. `side by side` (step 5.3) for a set whose parts are averages or rates for parts of one population, such as net price by family income: no add-up test; instead each part needs a weighted-average row in `rates.csv` whose denominator counts the same students, and the build tests at every school that the parts weighted by those counts give the total (to within 1). A set held once per kind of school has one `set_total` per kind; its parts are matched by order. Its wording comes from `terms.csv` message rows named "<set>: …".
+- `part_label`: the part's label in a side-by-side set, shown to users and on the shortlist, such as "$30,001–48,000".
 - `own_column`: for a column that is one year of a figure held for several years in the same table (net price for this year and the two before, tuition for four years), the release's own column for that figure, `TABLE.VARIABLE`; the own column names itself. Blank for every other measure. A trend reads each release's own column; the other columns supply only the years no loaded release's own column covers, labelled with the release they came from (owner decision 2026-11-25).
 - `years_back`: how many years before the own column's period this column's period starts; 0 for the own column.
 - `note`: anything about the row for the owner, never shown to users (for example a codebook title error).
@@ -111,7 +113,8 @@ The counts behind each rate, so a group rate is computed by summing counts, neve
 
 - `rate`: plain name of the rate.
 - `rate_measure`: the ready-made rate column for one school.
-- `numerator`, `denominator`: the count columns.
+- `numerator`, `denominator`: the count columns. A count may add columns of one table with ` + `, such as `OM.OMENRYI + OM.OMENRAI` (step 5.3): a school missing any of them is missing, never zero.
+  - A rate from counts is broken down by the tested sets of its counts (step 5.3): a count set of its one count column (graduation rates by race and gender), or a rows set of its category column whose total is the rate's code and which is loaded for every count the rate reads (Outcome Measures by entering cohort). Its wording comes from `terms.csv` message rows named "<table> rates: …". A message row "<rate>: shown beside" names a second rate shown beside each part of a rows-set breakdown, under the heading "<table> rates: beside heading".
 - `category_column`: for multi-row tables, the column that picks the rows.
 - `numerator_code`, `denominator_code`: the row codes to use.
 - `method`: how schools are combined. `sum of counts`: add the numerators, add the denominators, then divide (rates, and averages such as dollars per student). `weighted average`: the numerator is each school's own average and the denominator its count of students; the group figure is the sum of average times count, divided by the sum of counts (net price, where IPEDS gives no total).
