@@ -94,7 +94,7 @@ def remember(state, question, out, page):
     listed = [x for p in parts for x in p.get("listed") or []][:LISTED]
     state.setdefault("memory", []).append(dict(question=question, request=request, kind=page["kind"], text=text,
                                               offers=[o["label"] for o in resolve.open_offers(state)], listed=listed,
-                                              sources=sources))
+                                              sources=sources, asks=out.get("asks")))
 
 
 def checked_say(reply, state, page, row):

@@ -217,6 +217,7 @@ def fetch(plan, db):
         trend.answer(plan, db, result, sys.modules[__name__])
         return result
     data = Data(db)
+    plan = with_conditions(plan, data, result)
     OPS[plan["operation"]](plan, data, result)
     look_around(plan, db, result)                       # change C: an empty field of study, its related rows
     campus_notes(plan, data, result, shown_schools(plan, result))
@@ -311,6 +312,22 @@ def filtered(plan, data):
     return members
 
 
+def with_conditions(plan, data, result):
+    """Conditions hold for every operation, not only list and count (step 5.3 round 3, owner order 2026-12-05: no part of
+    a request is dropped without a word): the group's schools, or the schools named, narrowed to those that meet them."""
+    if not plan["conditions"] or plan["operation"] in ("list", "count_schools"):
+        return plan
+    if plan["members"] is not None:
+        members = filtered(plan, data)
+        result["notes"].append(say(data.db, "conditions applied", met=f"{len(members):,}", schools=f"{len(plan['members']):,}"))
+        return dict(plan, members=[u for u in plan["members"] if u in members])
+    kept = filtered(dict(plan, members=[s["id"] for s in plan["schools"]]), data)
+    left = [s["name"] for s in plan["schools"] if s["id"] not in kept]
+    if left:
+        result["notes"].append(say(data.db, "conditions left out schools", names="; ".join(left)))
+    return dict(plan, schools=[s for s in plan["schools"] if s["id"] in kept])
+
+
 def listing(plan, data, result):
     members = filtered(plan, data)
     shown_measures = list({m["id"]: m for m in [c["measure"] for c in plan["conditions"]] + plan["measures"]}.values())
@@ -338,6 +355,17 @@ def count_schools(plan, data, result):
     members = filtered(plan, data) if plan["conditions"] else plan["members"]
     result["columns"] = ["Group", "Schools"]
     result["rows"].append([plan["scope"], cell(len(members), "count")])
+    if plan["conditions"]:                              # the share, over the schools that reported every variable the
+        reported = set(plan["members"])                 # conditions read; a school with no value is not in the base,
+        for c in plan["conditions"]:                    # never counted as "no" (owner order 2026-12-05)
+            values = school_values(c["measure"], data)
+            reported = {u for u in reported if values.get(u) is not None}
+        if reported:
+            result["columns"] += ["Schools that reported", "Share of those reporting"]
+            result["rows"][-1] += [cell(len(reported), "count"), cell(100 * len(members) / len(reported), "percent")]
+        names = "; ".join(dict.fromkeys(c["measure"]["name"] for c in plan["conditions"]))
+        result["notes"].append(say(data.db, "share of reporting schools", met=f"{len(members):,}", base=f"{len(reported):,}",
+                                   group=plan["scope"], what=names, unreported=f"{len(plan['members']) - len(reported):,}"))
 
 
 def group_rows(plan, members, data, result, prefix=()):

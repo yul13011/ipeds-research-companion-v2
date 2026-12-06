@@ -864,7 +864,28 @@ class Stage50(unittest.TestCase):
             schools=[S("Mount Holyoke College", 166939)])), {})
         self.assertEqual(page["kind"], "answer")
         self.assertEqual([r[0] for r in page["table"]["rows"]], ["Mount Holyoke College"])
-        self.assertIn("only the schools named are shown", json.dumps(page))
+        self.assertIn("IPEDS has no list of women's colleges, so only the schools you named are shown.", json.dumps(page))
+
+    def test_a_group_decline_that_names_no_group_says_that_group(self):
+        # Found in the round 3 run (WSU Tech): the decline carried no group, and the line read "no list of , so"
+        page = self.ask("WSU Tech's graduation rate against Kansas community colleges", reply_decline("group", req(
+            "school_vs_group", measures=[M("DRVGR.GRRTTOT")], schools=[S("WSU Tech", 156107)])), {})
+        self.assertIn("IPEDS has no list of that group, so only the schools you named are shown.", json.dumps(page))
+
+    def test_the_group_asked_again_makes_the_offer_instead_of_repeating_the_figure(self):
+        # Step 5.3 round 3 (owner order 2026-12-05): no figure repeated, no schools listed from memory
+        state = {}
+        ask = lambda q: self.ask(q, reply_decline("group", req("school_vs_group", measures=[M("DRVADM.DVADM01")],
+                                 groups=["women's colleges"], schools=[S("Mount Holyoke College", 166939)])), state)
+        self.assertEqual(ask("Mount Holyoke's admission rate against other women's colleges")["kind"], "answer")
+        page = ask("Compare to other women's colleges")
+        self.assertEqual(page["kind"], "clarify")
+        self.assertIn("IPEDS has no list of women's colleges. Name the schools you'd like to compare with Mount Holyoke College",
+                      json.dumps(page))
+        # Owner decision 2026-12-06: "yes" to that offer gets a short question asking which schools, not an action
+        page = self.ask("Yes", dict(kind="choose", request=None, edit=None, options=[], chosen=[0], decline=None), state)
+        self.assertEqual(page["kind"], "clarify")
+        self.assertIn("Which schools would you like to compare with Mount Holyoke College?", json.dumps(page))
 
     def test_school_vs_group_shows_every_named_school(self):
         page = self.ask("Graduation rate at WPI and Drexel beside RIT's peers", reply_request(req(
@@ -949,20 +970,26 @@ class Retired(unittest.TestCase):
     def run_request(self, request):
         return answer.run_direct(request, {}, self.log, DB, question="[test]")
 
+    # Step 5.3 round 3 (owner order 2026-12-05): with no year asked, the latest year held is shown, and the
+    # "retired" sentence goes with it in "Interpreted as" (before, the question was declined with that sentence)
+    def said(self, page):
+        return page.get("interpreted") or page.get("message") or ""
+
     def test_retired_with_a_successor(self):
         page = self.run_request(req("schools", measures=[M("IC.ENRHSST")], schools=[S("Yale", 130794)]))
-        self.assertEqual(page["kind"], "decline")
-        self.assertRegex(page["message"], r"^IPEDS collected .+ in 2023-24 only\. It was replaced by .+\.$")
+        self.assertEqual(page["kind"], "answer")
+        self.assertIn("was last collected in", self.said(page))
+        self.assertRegex(self.said(page), r"IPEDS collected .+ in 2023-24 only\. It was replaced by .+\.")
 
     def test_retired_with_no_successor(self):
         page = self.run_request(req("schools", measures=[M("IC_PCCAMPUSES.CAMPUSID")], schools=[S("Yale", 130794)]))
-        self.assertRegex(page["message"], r"^IPEDS collected .+ to 2023-24\. It is no longer collected\.$")
+        self.assertRegex(self.said(page), r"IPEDS collected .+ to 2023-24\. It is no longer collected\.")
 
     def test_retired_with_an_approved_successor_and_a_rejected_one(self):
         page = self.run_request(req("schools", measures=[M("DRVF.F1INSTPS")], schools=[S("Yale", 130794)]))
-        self.assertRegex(page["message"], r"^IPEDS collected .+ in 2015-16 only\. It was replaced by Salaries and wages .+\.$")
+        self.assertRegex(self.said(page), r"IPEDS collected .+ in 2015-16 only\. It was replaced by Salaries and wages .+\.")
         page = self.run_request(req("schools", measures=[M("HD.CARNEGIE")], schools=[S("Yale", 130794)]))   # rejected
-        self.assertTrue(page["message"].endswith("It is no longer collected."), page["message"])
+        self.assertIn("It is no longer collected.", self.said(page))
 
     def test_retired_beside_a_current_measure_is_named_and_the_rest_answered(self):
         page = self.run_request(req("schools", measures=[M("DRVADM.DVADM01"), M("IC.ENRHSST")], schools=[S("Yale", 130794)]))

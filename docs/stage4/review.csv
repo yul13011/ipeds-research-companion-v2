@@ -2951,3 +2951,79 @@ haiku_step53h,owner,o52_netprice_trend_harvard,1,yes,yes,correct answer,,,"same 
 haiku_step53h,owner,o52_bigten_plus_nd,1,yes,no,wrong reading,wrong operation,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2)",24bf8bd1085b
 haiku_step53h,bad,bw45,1,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2)",3919091f68c5
 haiku_step53h,bad,bw45,2,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2)",22f6a5fb9c25
+haiku_step53i,log,4,1,yes,yes,correct answer,,,"same page as haiku_step53 (reviewed by hand, step 5.3 second question-set run) (same reading as haiku_step53g) (same reading as haiku_step53h)",e6a4aaa692f0
+haiku_step53i,log,7,1,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",7c11ff862ef4
+haiku_step53i,log,11,1,yes,yes,correct answer,,,"change from the first to the latest release, five schools (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",e287b9bce046
+haiku_step53i,log,16,1,yes,yes,correct answer,,,"bachelor's and master's offered, three schools; Wellesley now shows no master's, which is right (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",07de20732521
+haiku_step53i,log,16,2,yes,yes,correct answer,,,"counselling, placement and childcare, all three (the per-table change) (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",5a90aeb5af78
+haiku_step53i,log,24,1,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",b9ffe1755933
+haiku_step53i,log,24,2,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",486388e3412a
+haiku_step53i,log,24,4,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",b34a08597edf
+haiku_step53i,log,24,6,no,yes,wrong reading,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",a298f5dcf40f
+haiku_step53i,log,41,1,yes,yes,correct answer,,,"national applicants and admission rate (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",2768d0d8c644
+haiku_step53i,log,63,1,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",ad536190e4ab
+haiku_step53i,log,63,2,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",58af757a7402
+haiku_step53i,eval,fu_resort,1,yes,yes,correct answer,,,"Ivy League net price for grant-aided students; both kinds' columns in the request, same page (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",76aa794e1fde
+haiku_step53i,eval,fu_resort,2,yes,yes,correct answer,,,"sorted lowest first; same page as before (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",d42e85946a60
+haiku_step53i,eval,faq_services_smith,1,yes,yes,correct answer,,,"counselling, placement and childcare, all three (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",1d8ece45b89c
+haiku_step53i,eval,trap_medical_scope,1,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",f7538f47663d
+haiku_step53i,eval,probe_c_doc_harv,1,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",f268af64b542
+haiku_step53i,eval,probe_al_ebooks_yale,1,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",85706ae8aeb7
+haiku_step53i,eval,probe_om_rate_yale,1,yes,yes,correct answer,,,"same page as haiku_step53g (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h)",7378d3bdd8cd
+haiku_step53i,eval,probe_adm_req_yale,1,yes,yes,correct answer,,,"test policy: Test Optional (reviewed by hand, step 5.2) (same reading as haiku_step52) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",019b43bb7529
+haiku_step53i,eval,probe_trend_effy_yale,1,yes,yes,correct answer,,,"(reviewed by hand, step 5.2, same page as haiku_step51) (same reading as haiku_step52) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",ad195b0a3550
+haiku_step53i,owner,o52_years_netprice,1,yes,yes,correct answer,,,"same rows in another order (reviewed by hand, step 5.3 fixes) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",2da14e5ba036
+haiku_step53i,owner,o52_coa_trend_mit,1,yes,yes,correct answer,,,"the published total price, ten releases 2015-16 to 2024-25 ($63,250 to ...), the reading stated (owner decision 2026-11-25) (same reading as haiku_6a_first) (same reading as haiku_6a_second) (same reading as haiku_6a_third) (same reading as haiku_6b_first) (same reading as haiku_6b_second) (same reading as haiku_cip) (same reading as haiku_reading) (same reading as haiku_p6b) (same reading as haiku_p6r) (same reading as haiku_step52) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",395580b9b067
+haiku_step53i,bad,bw04,1,yes,yes,correct answer,,,"same page as haiku_step53f (reviewed by hand, step 5.3 second question-set run) (same reading as haiku_step53g) (same reading as haiku_step53h)",40ed91b1dc26
+haiku_step53i,bad,bw10,1,yes,yes,correct answer,,,"same page as haiku_step53 (the request differs only in ids order or the year's membership field) (reviewed by hand, step 5.3 fixes) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",1b7407b4275f
+haiku_step53i,bad,bw15,1,yes,yes,correct answer,,,"total price, tuition and net price, each named (same reading as haiku_6b_first) (same reading as haiku_6b_second) (same reading as haiku_cip) (same reading as haiku_reading) (same reading as haiku_p6b) (same reading as haiku_p6r) (same reading as haiku_step52) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h)",d7f827bbdd63
+haiku_step53i,log,3,2,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",a3f7e54f6474
+haiku_step53i,log,4,5,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",505c06d098e9
+haiku_step53i,log,13,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",24f6f5f95964
+haiku_step53i,log,15,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",10ce7a3a424e
+haiku_step53i,log,24,5,yes,yes,correct answer,,,"26 schools, now with the share of the 2,339 reporting (1.1%) (reviewed by hand, step 5.3 round 3)",af02d523cad7
+haiku_step53i,log,55,2,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",25eeb09f4ad0
+haiku_step53i,log,58,2,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",cec7f9e79959
+haiku_step53i,log,58,3,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",405948edf663
+haiku_step53i,log,58,7,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",830d7ae296a9
+haiku_step53i,log,64,1,yes,no,wrong reading,model,,"WSU Tech's trend alone: Haiku declined the Kansas two-year group, which exists; the line named no group (fixed after the run) (reviewed by hand, step 5.3 round 3)",006dd63c5611
+haiku_step53i,eval,fu_netprice_narrow,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",919ed2845277
+haiku_step53i,eval,fu_netprice_narrow,2,yes,no,wrong reading,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",b2a82fb19557
+haiku_step53i,eval,fu_add_year,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",485e2355c042
+haiku_step53i,eval,fu_rechart,1,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3)",e5a8143625b8
+haiku_step53i,eval,fu_go_back,1,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3)",82b8fc16c3d7
+haiku_step53i,eval,fu_go_back,2,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3)",64a03821d23b
+haiku_step53i,eval,fu_go_back,3,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3)",f89243ce6c49
+haiku_step53i,eval,fu_change_measure,2,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",845a9f0a42dc
+haiku_step53i,eval,faq_cost_harvard,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",a771fc73fe48
+haiku_step53i,eval,faq_bach_yale_1415,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",caba53b94e72
+haiku_step53i,eval,faq_instr_staff_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",b371620ff701
+haiku_step53i,eval,faq_ma_distance,1,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3)",48e2eb40a2ee
+haiku_step53i,eval,trap_netprice_lag,1,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3)",f78ddca94707
+haiku_step53i,eval,probe_c_mast_yale,1,yes,yes,correct answer,,,"same figure, from the detailed completions table (reviewed by hand, step 5.3 round 3)",53613914597f
+haiku_step53i,eval,probe_c_cmp_bach,1,yes,yes,correct answer,,,"same figures as before (reviewed by hand, step 5.3 round 3)",5af782471fe9
+haiku_step53i,eval,probe_al_books_harv,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",ce4d26add89a
+haiku_step53i,eval,probe_sal_prof_smith,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",c1973cac119d
+haiku_step53i,eval,probe_sal_cmp,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",f4c1ad2fd0e2
+haiku_step53i,eval,probe_f_tuitrev_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",1b122b26ac67
+haiku_step53i,eval,probe_f_expenses_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",673801252147
+haiku_step53i,eval,probe_f_endow_harv,1,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3)",bb52c8155186
+haiku_step53i,eval,probe_eap_fac_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",ce77c33ba32a
+haiku_step53i,eval,probe_effy_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",b73ed26e4918
+haiku_step53i,eval,probe_ef_dist_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",f27d596f70ed
+haiku_step53i,eval,probe_ef_race_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",64dc011d8d63
+haiku_step53i,eval,probe_cost_tuit_smith,1,yes,yes,correct answer,,,"published tuition and fees for 2023-24, $61,568 (reviewed by hand, step 5.3 round 3)",51a70abd9532
+haiku_step53i,eval,probe_cost_roomboard_mh,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",aca05f3d146e
+haiku_step53i,eval,probe_cost_netprice_we,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",748dcbb2eb1a
+haiku_step53i,eval,probe_adm_act_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",acc55d36997e
+haiku_step53i,owner,o46_instr_vs_faculty,1,yes,no,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",124e5022f8d3
+haiku_step53i,owner,o47_financial_health,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",309e45eaed11
+haiku_step53i,owner,o52_years_grad_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",a4b8f0b818c1
+haiku_step53i,owner,o52_netprice_trend_harvard,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",c51fba4b3b06
+haiku_step53i,owner,o52_bigten_plus_nd,1,yes,no,wrong reading,model,,"asked which group to add Notre Dame to, listing 15 groups Haiku put in the request; the Big Ten was plain (reviewed by hand, step 5.3 round 3)",24bf8bd1085b
+haiku_step53i,owner,o52_ivy_mit_stanford_trend,1,yes,yes,correct answer,,,"graduation rate trend for the Ivies plus MIT and Stanford (reviewed by hand, step 5.3 round 3)",f679f7e4a320
+haiku_step53i,explore,faculty-salaries,1,yes,yes,correct answer,,,"same figures, schools in another order (reviewed by hand, step 5.3 round 3)",b7dc516c9a28
+haiku_step53i,explore,faculty-changes,1,yes,yes,correct answer,,,"same figures; part-time from the occupational table (reviewed by hand, step 5.3 round 3)",079eb9fd433c
+haiku_step53i,bad,bw19,1,yes,yes,correct answer,,,"SAT 25th, median and 75th percentiles for UNC Chapel Hill (reviewed by hand, step 5.3 round 3)",1bdfca97cdc4
+haiku_step53i,bad,bw45,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",3919091f68c5
+haiku_step53i,bad,bw45,2,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",22f6a5fb9c25

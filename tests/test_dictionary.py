@@ -858,7 +858,7 @@ class RealDictionary(unittest.TestCase):
 
     def test_detail_links(self):
         rows = self.db.execute("SELECT measure, detailed, n_schools, n_agree FROM detail_links WHERE status='loaded'").fetchall()
-        self.assertEqual(len(rows), 54)
+        self.assertEqual(len(rows), 70)                             # 54 to detailed tables, 16 to rates (step 5.3 round 3)
         unexplained = self.db.execute("SELECT COUNT(*) FROM detail_link_exceptions WHERE flag IS NULL").fetchone()[0]
         self.assertEqual(unexplained, 0)                             # every difference is at a parent or child campus
         link = {m: (d, n, a) for m, d, n, a in rows}

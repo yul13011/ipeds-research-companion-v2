@@ -790,6 +790,9 @@ def build_detail_links(db, latest=True, scope=Scope()):
             db.execute(f"DELETE FROM {t} WHERE measure = ?", (f"{table}.{column}",))
         if not db.execute(f'SELECT 1 FROM "{table}" WHERE "{column}" IS NOT NULL LIMIT 1').fetchone():
             continue                                    # no values in this year: nothing to test
+        if dt.startswith("rate:"):                      # the same figure as a rates.csv rate at one category code
+            problems += rate_link(db, table, column, dt, rows, text)
+            continue
         keys = {c.upper() for (c,) in db.execute('SELECT "column" FROM row_keys WHERE "table"=?', (dt,))}
         if not latest and keys:                         # an earlier year: its own columns and codes for the same rows
             rows = same_rows(db, dt, rows)
@@ -820,6 +823,43 @@ def build_detail_links(db, latest=True, scope=Scope()):
         db.executemany("INSERT INTO detail_link_exceptions VALUES (?,?,?,?,?)",
                        [(f"{table}.{column}", u, s, x, flags.get(u)) for u, s, x in differ])
     return problems
+
+
+def rate_link(db, table, column, rate, rows, text):
+    """A summary percent whose detailed equivalent is a rate (step 5.3 round 3, owner order 2026-12-05): e.g. DRVOM's
+    first-time full-time Pell award percent and the Outcome Measures award rate at OMCHRT = 11. The two agree at a
+    school when the published percent is the rate rounded to a whole number. A school whose rate cannot be computed
+    (a piece missing, or a cohort of 0) and whose percent is blank agrees."""
+    r = db.execute("SELECT numerator, denominator, category_column FROM dict_rates WHERE rate = ? LIMIT 1", (rate[5:],)).fetchone()
+    if r is None or [k.upper() for k in rows] != [(r[2] or "").upper()]:
+        return [f"measures.csv: {table}.{column} names '{text}', which is not a rate with one code of its category column"]
+    num, den, category = r
+    code = list(rows.values())[0]
+    summary, detailed = f"{table}.{column}", rate
+
+    def counts(ref):                                   # {(unitid, year): value}; a school missing any piece is missing
+        out = None
+        for piece in ref.split("+"):
+            t, _, c = piece.strip().partition(".")
+            got = dict(((u, y), v) for u, y, v in db.execute(
+                f'SELECT UNITID, year, "{c}" FROM "{t}" WHERE CAST("{category}" AS TEXT) = ?', (str(code),)))
+            out = got if out is None else {k: (v + got[k] if v is not None and got.get(k) is not None else None)
+                                           for k, v in out.items() if k in got}
+        return out
+    n, d = counts(num), counts(den)
+    if not n:
+        db.execute("INSERT INTO detail_links VALUES (?,?,?,?,?,?,?,?)",
+                   (summary, detailed, json.dumps(rows), None, None, None, None, "not in this year's data"))
+        return []
+    pairs = db.execute(f'SELECT UNITID, year, "{column}" FROM "{table}" WHERE "{column}" IS NOT NULL').fetchall()
+    value = lambda k: 100 * n[k] / d[k] if n.get(k) is not None and d.get(k) else None
+    differ = [(u, s, value((u, y))) for u, y, s in pairs
+              if not ((value((u, y)) is None and s is None) or (value((u, y)) is not None and abs(value((u, y)) - s) <= 0.5 + 1e-9))]
+    db.execute("INSERT INTO detail_links VALUES (?,?,?,?,?,?,?,?)",
+               (summary, detailed, json.dumps(rows), len(pairs), len(pairs) - len(differ), 0, len(differ),
+                "loaded" if not differ else "failed"))
+    db.executemany("INSERT INTO detail_link_exceptions VALUES (?,?,?,?,?)", [(summary, u, s, x, None) for u, s, x in differ])
+    return []
 
 
 def same_rows(db, table, rows):

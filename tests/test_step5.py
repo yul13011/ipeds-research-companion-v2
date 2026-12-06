@@ -440,3 +440,81 @@ class PerTableLimit(unittest.TestCase):
         ids = listed("Does Smith College offer academic counseling, career placement, and on-campus childcare?")
         for k in ("IC.STUSRV2", "IC.STUSRV4", "IC.STUSRV8"):
             self.assertIn(k, ids)
+
+
+class NothingDroppedSilently(unittest.TestCase):
+    """Step 5.3 round 3 (owner orders 2026-12-05): a breakdown or a condition in the request is applied or named on the
+    page; the summary-to-detail link reaches a rate; the year rule; the share of reporting schools."""
+
+    def run_request(self, op, measure=None, schools=(), groups=(), breakdown=None, conditions=(), year=None):
+        r = rq.empty(op)
+        r.update(schools=[dict(name=str(u), id=u) for u in schools], groups=list(groups), breakdown=breakdown,
+                 measures=[dict(id=measure, row=[])] if measure else [], conditions=list(conditions))
+        if year:
+            r["year"].update(year)
+        return answer.run_direct(r, {}, Log(Path(tempfile.mkdtemp())), DB, question="[test]")
+
+    def test_a_breakdown_under_the_schools_operation_is_applied(self):
+        page = self.run_request("schools", "COST2_NETPRICE.NPIS42", [166027], breakdown=dict(
+            set="By family income", fixed=[], combine=True, parts=["$30,001–48,000", "$48,001–75,000", "$75,001–110,000"]))
+        self.assertIn("$4,218", json.dumps(page["table"]["rows"], ensure_ascii=False))
+
+    def test_a_breakdown_a_ranking_cannot_show_is_named(self):
+        page = self.run_request("rank", "DRVGR.GBA6RTT", groups=["Ivy League"],
+                                breakdown=dict(set="By race and ethnicity", fixed=[], parts=[], combine=False))
+        self.assertIn("The breakdown by race and ethnicity was not applied", page["interpreted"])
+
+    def test_a_condition_holds_in_a_ranking(self):
+        page = self.run_request("rank", "DRVADM.DVADM01", groups=["Ivy League"],
+                                conditions=[dict(measure="ADM.ADMCON7", comparison="=", value="5")])
+        self.assertNotIn("Harvard University", [r[1] for r in page["table"]["rows"]])
+        self.assertIn("7 of 8 schools meet the conditions.", page["notes"])
+
+    def test_a_condition_on_named_schools_names_those_left_out(self):
+        page = self.run_request("schools", "DRVADM.DVADM01", [166027, 130794],
+                                conditions=[dict(measure="ADM.ADMCON7", comparison="=", value="5")])
+        self.assertEqual([r[0] for r in page["table"]["rows"]], ["Yale University"])
+        self.assertIn("Harvard University", " ".join(page["notes"]))
+
+    def test_the_pell_column_reaches_the_outcome_measures_pell_set(self):
+        page = self.run_request("breakdown", "DRVOM.OM1PellAwdp8", [104151],
+                                breakdown=dict(set="By Pell status", fixed=[], parts=["Pell recipients"], combine=False))
+        self.assertEqual(page["table"]["rows"][0][:3], ["Pell recipients", "63.0%", "6,997"])
+        self.assertIn("broken down using Award within eight years (Outcome Measures)", page["interpreted"])
+
+    def test_the_rate_links_agree_at_every_school_and_bring_the_rate_to_the_shortlist(self):
+        import sqlite3
+        got = sqlite3.connect(DB).execute("SELECT COUNT(*), SUM(status = 'loaded') FROM detail_links WHERE detailed LIKE 'rate:%'").fetchone()
+        self.assertEqual(got, (16, 16))
+        short = shortlist.shortlist("What is the 8-year completion rate for Pell recipients at Arizona State University?", DB)
+        m = next(m for m in short["measures"] if m["id"] == OutcomeMeasuresByCohort.R8)
+        self.assertIn("By Pell status", {s["set"] for s in short["sets"] if s["tag"] in m["breakdowns"]})
+
+    def test_a_year_not_held_offers_the_nearest_held_year(self):
+        page = self.run_request("schools", "DRVADM.DVADM01", [130794], year=dict(stated="2010", span="one year", start=2010))
+        self.assertTrue(page["message"].endswith("Percent admitted - total for Academic year Fall 2015."))
+
+    def test_no_year_asked_is_the_latest_year_held(self):
+        page = self.run_request("schools", "IC.APPLFEEU", [130794])
+        self.assertEqual(page["table"]["rows"], [["Yale University", "$80"]])
+        self.assertIn("last collected in Academic year 2023-24", page["interpreted"])
+
+    def test_a_count_with_a_condition_gives_the_share_of_reporting_schools(self):
+        page = self.run_request("count_schools", groups=["Ivy League"],
+                                conditions=[dict(measure="ADM.ADMCON7", comparison="=", value="5")])
+        self.assertEqual(page["table"]["rows"][0][1:], ["7", "8", "87.5%"])
+        self.assertIn("out of the 8 schools that reported", " ".join(page["notes"]))
+
+
+class TransferInDrvom(unittest.TestCase):
+    def test_transfer_in_columns_carry_no_first_time_words(self):
+        # Step 5.3 round 3 change order (owner, 2026-12-05): DRVOM OM3... and OM4... are transfer-in students
+        import sqlite3
+        rows = sqlite3.connect(DB).execute("SELECT variable, synonyms, statement, plain_name FROM dict_measures WHERE "
+                                           "\"table\" = 'DRVOM' AND (variable LIKE 'OM3%' OR variable LIKE 'OM4%')").fetchall()
+        self.assertEqual(len(rows), 54)
+        for v, synonyms, statement, name in rows:
+            self.assertNotIn("freshm", synonyms or "", v)
+            self.assertNotIn("first-year", synonyms or "", v)
+            self.assertNotIn("IPEDS counts first-time", statement or "", v)
+            self.assertIn("transfer-in (non-first-time)", name, v)

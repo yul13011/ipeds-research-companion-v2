@@ -364,7 +364,8 @@ def build_index(db):
         pass
     index["detailed"] = {m: d for m, d in q("SELECT measure, detailed FROM detail_links")}
     index["detail_held"] = {m: held(d.partition(".")[0], json.loads(r)) for m, d, r in
-                            q("SELECT measure, detailed, rows FROM detail_links WHERE status = 'loaded'")}
+                            q("SELECT measure, detailed, rows FROM detail_links WHERE status = 'loaded' AND detailed NOT LIKE 'rate:%'")}
+                                                # a rate link: the set's own codes choose the cohort, nothing is held
     index["row_keys"] = {}                       # each multi-row table's category columns and their default rows
     for t, column, label in q('SELECT "table", "column", default_label FROM row_keys'):
         index["row_keys"].setdefault(t, []).append((column, label))

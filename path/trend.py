@@ -96,9 +96,17 @@ def plan(request, plan_, d, say):
     if not chosen:
         first, last = (fill_years(m0["period_pattern"], years[0]), fill_years(m0["period_pattern"], years[-1])) if m0 else ("", "")
         latest = dict(year, span=None, start=None, end=None, last=None, change=False, kind="latest", stated=None)
+        asked = year.get("start") or year.get("end")    # the offer: the held year nearest the one asked (owner order
+        held = set(held_years(d.db, m0["id"])) if m0 else set()        # 2026-12-05); the latest when none is named
+        options = [y for y in years if y in held] or years
+        start_of = lambda y: min(calendar_years(fill_years(pattern, y)) or {y})
+        near = min(options, key=lambda y: (abs(start_of(y) - asked), -y)) if asked else years[-1]
+        offer = latest if near == years[-1] else dict(latest, span="one year", start=start_of(near), kind=None,
+                                                      stated=fill_years(pattern, near))
         return decline(d, "years", request, wanted=year.get("stated"), what=m0["name"] if m0 else "",
                        held=f"{first} to {last}", asked=year.get("stated") or "",
-                       closest=dict(text=f"{m0['name']} for {last}", request=without(request, year=latest)) if m0 else None)
+                       closest=dict(text=f"{m0['name']} for {fill_years(m0['period_pattern'], near)}",
+                                    request=without(request, year=offer)) if m0 else None)
     if year.get("change") and len(chosen) > 2:          # the change over a period: its first and last year
         chosen = [chosen[0], chosen[-1]]
     single = len(chosen) == 1 and not year.get("change")
@@ -580,6 +588,7 @@ def single(plan_, db, result, fetch):
     if (plan_["measures"] and not year_plan["measures"]) or len(year_plan["conditions"]) < len(plan_["conditions"]):
         return                                          # nothing to show for that year: the note says why
     data = fetch.Data(db, year=y)
+    year_plan = fetch.with_conditions(year_plan, data, result)
     fetch.OPS[plan_["operation"]](year_plan, data, result)
     fetch.campus_notes(year_plan, data, result, fetch.shown_schools(year_plan, result))
     for (name, link), ys in _detail(notes).items():

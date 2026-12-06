@@ -1052,3 +1052,42 @@ The score effect is in the P6 runs (both runs use the audited instructions; P5 c
 - **Women's colleges (owner order: diagnose and fix generally):** in all four 5.3 runs Haiku declined with `missing: group` and sent the full request for Mount Holyoke with the group dropped; the app turned that into "not found". The group's shortlist line and the request were the same as in 5.2. Fix in the general decline step: when the model declines for a missing group and its request names schools and measures, the app answers the named schools (operation "schools") and adds the terms.csv message "group not available, schools shown" (drafted wording, for the owner's approval).
 - **Change order, OMCHRT 30–42 (transfer-in cohorts):** the first-year synonyms ("first-year; freshman; freshmen") and the statement "IPEDS counts first-time students…" are removed; each row's label starts "Transfer-in (non-first-time)"; the statement is now "Transfer-in (non-first-time) students: they entered this school with college credit earned elsewhere."
 - **DRVOM Pell columns renamed (owner order):** the first-time full-time Pell and non-Pell columns (`OM1Pell…`, `OM1nPel…`, 18) have plain names ending "(first-time full-time students only)"; the same pattern was applied to the other three cohorts' Pell columns (`OM2…` "first-time part-time students only", `OM3…`/`OM4…` "transfer-in (non-first-time) full-time / part-time students only"; 54 in all), so no Pell column reads as all students. **The rename does not bring "8-year completion rate for Pell recipients at ASU" to the Outcome Measures Pell set:** the award rate is not on that question's shortlist (it ranks 81st; the 36 DRVOM Pell columns match "Pell" and "8 years" in their names). Haiku now answers 61% labelled as first-time full-time students only. Two further tries (synonyms on the rate row; the rate's set names searched as labels) did not reach it either and were taken back. Open for the owner (see the report).
+
+## 2026-12-05: step 5.3, round 3 (owner orders after the 540550ec deploy)
+- **Nothing in a request is dropped silently (owner order, general):**
+  - A breakdown under the "schools" or "group" operation is applied (the operation becomes "breakdown").
+  - Under an operation that shows one figure per school (rank, list, split, school beside group, count), the breakdown is named as not applied: terms.csv message "breakdown not applied".
+  - Conditions now hold for every operation, not only list and count. A group is narrowed to the schools that meet them, with "{met} of {schools} schools meet the conditions." (message "conditions applied"). Named schools that don't meet them are named as left out (message "conditions left out schools").
+  - Before this, a ranking with a condition ignored it, while "Interpreted as" still named it.
+  - Year ranges were already declined with a reason when the operation can't show them.
+- **A group with no list (owner order; wording for the owner):**
+  - First time, the named schools are answered with: "IPEDS has no list of {group}, so only the schools you named are shown. To compare, name the other schools you'd like to see beside them."
+  - Asked again once those schools were shown (same measures and schools as the previous answer), the offer alone, with no figure repeated: "IPEDS has no list of {group}. Name the schools you'd like to compare with {schools}, and I'll show them side by side." (message "group not available, name the schools").
+  - Schools are never listed from memory.
+- **Summary-to-detail link to a rate (owner order):** `detailed_measure` may name a rates.csv rate at one category code (`rate:<rate> where OMCHRT = 11`).
+  - The build checks that the percent is the rate rounded to a whole number at every school.
+  - A breakdown asked for on the percent uses the rate, and the set chooses the cohort.
+  - The shortlist brings the rate and its sets along with the percent.
+  - Linked: the Pell and non-Pell award percents at 6 and 8 years for all four entering cohorts (16 columns; the owner named the first-time full-time ones, and the other cohorts follow the same pattern). All 16 agree at every school.
+  - ASU, Pell recipients, whole cohort: 63.0% (6,997).
+- **Change order, the 54 transfer-in DRVOM columns (`OM3…`, `OM4…`):**
+  - The first-year synonyms are removed.
+  - The first-time statement is replaced with "Transfer-in (non-first-time) students: they entered this school with college credit earned elsewhere."
+  - The 18 without a plain name now read "Percent of transfer-in (non-first-time) full-time / part-time students …".
+- **Year rule (owner request of 2026-12-04, built now):**
+  - A year that is not held is declined with an offer of the held year nearest the one asked. Before, the offer was always the latest year.
+  - With no year asked, a measure IPEDS no longer collects is answered for the last year it was collected, with "{what} was last collected in {period}, so that is the latest year shown." (message "latest year held"). Before, it was declined.
+  - A measure still collected already used the latest release.
+- **Share of schools with a value (owner request of 2026-12-04, built now):** a count with conditions also shows "Schools that reported" and "Share of those reporting".
+  - The base is the group's schools with a value for every variable the conditions read.
+  - The note states the base and how many schools reported no value. Those schools are left out of the share, never counted as "no".
+
+## 2026-12-06: step 5.3 round 3 approved and published (owner)
+- **Round 3 approved: publish.** The four question-set turns lost in haiku_step53i (log 14.3, 62.3, 64.1; owner o47) are untouched by the round's changes and have varied before.
+- **The measurement rule (owner decision, replaces "no drop"):** no drop on the turns a change touches; the overall score within the usual range, judged on two runs when in doubt.
+- **Both women's-colleges lines approved as worded** ("group not available, schools shown" and "group not available, name the schools").
+- **Turn 3 expectation changed (m01_womens_colleges turn 3):** after an offer that asks the user to name schools, "yes" gets a short question asking which schools, not an action.
+  - Built to match: the offer marks itself as asking for schools.
+  - A "yes" with no offer open after it gets "Which schools would you like to compare with {schools}?" (new terms.csv message "which schools").
+  - Before, it got the generic "no options open" question.
+- **"that group" (found in the round 3 run, fixed before publishing):** when the model's decline names no group, the two group lines say "that group" (terms.csv message).

@@ -2,12 +2,12 @@
 
 Written by `scripts/database_inventory.py` after each full rebuild. Do not edit by hand; run the script again.
 
-`data/ipeds_v2.sqlite`, generated 2026-12-04.
+`data/ipeds_v2.sqlite`, generated 2026-12-06.
 
 | | |
 | --- | ---: |
 | Tables | 107 |
-| Rows | 40,384,596 |
+| Rows | 40,384,748 |
 | File size | 3.60 GB (3,600,662,528 bytes) |
 | Releases | 10 (2015-16 to 2024-25) |
 
@@ -17,8 +17,8 @@ Tables and rows by layer:
 | --- | ---: | ---: |
 | survey data | 59 | 33,333,458 |
 | IPEDS codebook | 7 | 150,853 |
-| dictionary | 17 | 8,048 |
-| build result | 17 | 6,861,874 |
+| dictionary | 17 | 8,056 |
+| build result | 17 | 6,862,018 |
 | housekeeping | 7 | 30,363 |
 
 Releases loaded:
@@ -119,7 +119,7 @@ The layers:
 | `VALUESETS` | The codebooks' code labels for every coded variable | year, TableName, varName, Codevalue | 14 | 124,493 | 10 (2015-16 to 2024-25) | 12,382 | 12,712 | 12,468 | 12,749 | 12,495 | 11,890 | 11,593 | 13,038 | 13,023 | 12,143 |
 | `VARTABLE` | Every variable of every table, with its title and format | year, TableName, varName | 24 | 23,991 | 10 (2015-16 to 2024-25) | 2,185 | 2,159 | 2,210 | 2,246 | 2,211 | 2,439 | 2,561 | 2,685 | 2,696 | 2,599 |
 
-## Dictionary (17 tables, 8,048 rows)
+## Dictionary (17 tables, 8,056 rows)
 
 | Table | What it holds | Key columns | Columns | Rows |
 | --- | --- | --- | ---: | ---: |
@@ -137,11 +137,11 @@ The layers:
 | `dict_school_nicknames` | Nicknames and abbreviations for schools | nickname | 5 | 73 |
 | `dict_special_codes` | How IPEDS's special codes (-1, -2, ...) are read | code | 8 | 36 |
 | `dict_subjects` | Approved subjects, each a set of CIP codes added together (computer science = 11.01 + 11.07); loaded into dict_category_codes at level subject | subject | 7 | 24 |
-| `dict_terms` | Words people use, their readings and the measures each reading names; settings and messages | term, reading, measure | 16 | 1,018 |
+| `dict_terms` | Words people use, their readings and the measures each reading names; settings and messages | term, reading, measure | 16 | 1,026 |
 | `dict_word_abbreviations` | Abbreviated words in school names and what they mean (st: state or saint) | abbreviation, means | 3 | 17 |
 | `dict_year_meaning` | What the year of each table means: its period, cohort rule, subject and title | table | 9 | 59 |
 
-## Build result (17 tables, 6,861,874 rows)
+## Build result (17 tables, 6,862,018 rows)
 
 | Table | What it holds | Key columns | Columns | Rows |
 | --- | --- | --- | ---: | ---: |
@@ -150,7 +150,7 @@ The layers:
 | `breakdown_sets` | Tested breakdown sets, per measure, with their total and status (latest year) | set_name, table, measure | 12 | 444 |
 | `breakdown_slices` | Breakdown sets tested at other fixed values (a slice) | set_name, table, measure, slice | 7 | 99,045 |
 | `detail_link_exceptions` | Schools where a summary and its detailed figure differ, with the reason | measure, unitid | 5 | 133 |
-| `detail_links` | Summary measures linked to the detailed table they can be broken down through | measure | 8 | 54 |
+| `detail_links` | Summary measures linked to the detailed table they can be broken down through | measure | 8 | 70 |
 | `directory` | One row per school and year: name, location, sector, level, Carnegie and other directory fields | year, UNITID | 36 | 66,957 |
 | `group_list` | Every school group the app can use, with its definition and size | group_name | 10 | 4,938 |
 | `group_membership` | Which schools belong to each group in each year | group_name, year, unitid | 3 | 1,435,335 |
@@ -160,7 +160,7 @@ The layers:
 | `rate_years` | Whether each rate's counts exist in each year | rate, applies_to, year | 9 | 400 |
 | `row_keys` | For each multi-row table, the columns that pick one row and their default codes (latest year) | table, column | 5 | 23 |
 | `value_labels` | Code labels for coded columns, from the codebooks, by year | local_table, column, code, year | 5 | 124,440 |
-| `year_checks` | Row keys, detail links and breakdown sets tested in every year | year, kind, name, table, measure | 8 | 4,875 |
+| `year_checks` | Row keys, detail links and breakdown sets tested in every year | year, kind, name, table, measure | 8 | 5,003 |
 | `year_titles` | Each measure's title in each year's codebook | measure, year | 3 | 4,161 |
 
 ## Housekeeping (7 tables, 30,363 rows)
@@ -175,4 +175,4 @@ The layers:
 | `_tables` | Every table loaded from each release: source name, kind, rows read and loaded | local_table, year | 10 | 554 |
 | `sqlite_stat1` | SQLite's own statistics for its query planner | tbl, idx | 3 | 70 |
 
-Counted in 14 seconds.
+Counted in 11 seconds.

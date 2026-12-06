@@ -144,7 +144,7 @@ def closest_matches(short):
     return "; ".join(names)
 
 
-def model_decline(reply, short, d):
+def model_decline(reply, short, d, previous=None):
     """A decline from the model. The kind decides the message; the model's own explanation goes to the log only.
     "IPEDS does not collect this" needs an outside-IPEDS row; any other "not in IPEDS" becomes "not found"."""
     x, request = reply["decline"], reply.get("request")
@@ -181,9 +181,15 @@ def model_decline(reply, short, d):
         op = request["operation"]                                                     # answered: answer them and say
         part = without(request, groups=[], peers_of=None,                             # the group is not available, as
                        operation="schools" if op in ("school_vs_group", "group", "rank", "list") else op)   # an outside
-        got = resolve_request(part, d, short)                                         # topic's rest is (step 5.3)
+        group = request["groups"][0] if request["groups"] else say(d, "that group")                   # topic's rest is (step 5.3);
+        ids = lambda r: ({m["id"] for m in r["measures"]}, {s["id"] for s in r["schools"]})   # asked again, once the
+        if previous and previous.get("measures") is not None and ids(previous) == ids(part):  # schools were shown: the
+            return outcome("clarify", question=say(d, "group not available, name the schools", group=group,  # offer
+                           schools=" and ".join(d.name(s["id"]) for s in part["schools"])),             # alone
+                           options=[], request=part, log=log, asks="schools")                  # (owner order 2026-12-05)
+        got = resolve_request(part, d, short)
         if got["kind"] == "ready":
-            got["plan"]["statements"].append(say(d, "group not available, schools shown"))
+            got["plan"]["statements"].append(say(d, "group not available, schools shown", group=group))
             return dict(got, log=log)
     if request and missing == "group" and request["groups"]:
         got = resolve_request(request, d, short)        # the group's own entry says why it is not available
@@ -235,7 +241,8 @@ def resolve(reply, short, state, db, db_path):
         missing = (reply.get("decline") or {}).get("missing")
         if reply.get("request") and missing in ("not a data question", "other") and no_figure(reply["request"], d):
             return no_measure(reply["request"], d)      # "tell me about Stanford": ask which figure (P3)
-        return model_decline(reply, short, d)
+        memory = state.get("memory") or []
+        return model_decline(reply, short, d, previous=memory[-1].get("request") if memory else None)
     if kind == "several":                               # two or three requests in one message, answered together
         bad = next((b for b in (off_shortlist(r, short) for r in reply["several"]) if b), None)
         if bad:
@@ -246,6 +253,11 @@ def resolve(reply, short, state, db, db_path):
     if kind == "choose":                                # "yes", "the second one": exactly the request that was offered
         offers = open_offers(state)
         picked = [offers[i]["request"] for i in reply["chosen"] if 0 <= i < len(offers)]
+        memory = state.get("memory") or []
+        if not picked and memory and memory[-1].get("asks") == "schools":   # "yes" to "name the schools": ask which
+            last = memory[-1]["request"] or {}                                # (owner decision 2026-12-06)
+            return outcome("clarify", question=say(d, "which schools", schools=" and ".join(
+                d.name(s["id"]) for s in last.get("schools") or [])), options=[], request=last, asks="schools")
         if not picked:                                  # "both", "the second" with no offer open: ask what is meant
             return outcome("clarify", question=say(d, "what do you mean"), options=[])
         results = [resolve_request(r, d, None) for r in picked]       # offers were checked when they were made
@@ -483,6 +495,17 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
         return decline(d, "years", request, wanted=request["year"]["stated"], what=names, held=held,
                        asked=request["year"]["stated"],
                        closest=dict(text=f"{names} for {held}", request=without(request, year=dict(stated=None, kind="latest"))))
+    if not plan["measures"] and gone and not not_set_up and not request["year"].get("stated") and             not by_year(request["year"]) and len(gone) == 1:   # no year asked: the latest year held (owner order
+        last = d.one("SELECT MAX(year) FROM measure_years WHERE measure = ? AND n_values > 0", gone[0]["id"])[0]   # 2026-12-05)
+        pattern = d.one('SELECT COALESCE(m.period, y.period) FROM dict_measures m JOIN dict_year_meaning y ON y."table" = '
+                        "m.\"table\" WHERE m.\"table\" || '.' || m.variable = ?", gone[0]["id"])
+        period = fill_years(pattern[0] if pattern else "{Y}", last)
+        start = min(trend.calendar_years(period) or {last})
+        got = resolve_request(without(request, year=dict(request["year"], span="one year", start=start, end=None, last=None,
+                                                         change=False, kind=None, stated=period)), d, short)
+        if got["kind"] == "ready":
+            got["plan"]["statements"].insert(0, say(d, "latest year held", what=gone[0]["name"], period=period))
+            return got
     if not plan["measures"] and gone and not not_set_up:
         first = gone[0]
         return decline(d, "retired" + first["one"], request, wanted=first["id"], what=first["name"], first=first["first"],
@@ -543,6 +566,11 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
         stop = breakdown(request, plan, d)
         if stop:
             return stop
+        if op in ("schools", "group"):                  # a breakdown is never dropped without a word (owner order
+            op = request["operation"] = plan["operation"] = "breakdown"   # 2026-12-05): the schools or the group,
+        elif op != "breakdown":                         # broken down; an operation with one figure per school says so
+            plan["statements"].append(say(d, "breakdown not applied", set=request["breakdown"]["set"].lower()))
+            plan["breakdown"] = None
     elif op == "breakdown":
         return decline(d, "no breakdown", request)
     if op in ("group", "split", "school_vs_group") or (op == "breakdown" and plan["members"] is not None):
@@ -902,6 +930,12 @@ def switch_to_detail(request, d, plan):
         if not link:
             continue
         detailed, rows = link[0], json.loads(link[1])
+        if detailed.startswith("rate:"):                # a percent whose detailed equivalent is a rate: the set's own
+            name = d.one("SELECT shown_name FROM dict_measures WHERE \"table\" || '.' || variable = ?", m["id"])   # codes
+            plan["statements"].append(d.setting("detailed measure")[1].format(          # choose the cohort (owner
+                summary=(name or (m["id"],))[0] or m["id"], detailed=detailed[5:]))   # order 2026-12-05)
+            m["id"], m["row"] = detailed, []
+            continue
         table = detailed.partition(".")[0]
         labels = [label for k, v in rows.items() for (label,) in
                   d.q('SELECT label FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND UPPER("column")=UPPER(?) AND code=? AND '
