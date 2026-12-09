@@ -99,7 +99,7 @@ class Fields(unittest.TestCase):
 
     def test_economics_bachelors_at_yale_over_ten_years(self):
         page = self.ask("Yale economics bachelor's degrees 2015 to 2024",
-                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "45.06"), ("AWLEVEL", "5")])],
+                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics"), ("AWLEVEL", "5")])],
                             schools=[dict(name="Yale", id=YALE)], year=years(2015, 2024)))
         got = {int(r[0][:4]): number(r[2]) for r in page["table"]["rows"]}   # each row's own release ("2016-17")
         expected = {y: self.v("SELECT CTOTALT FROM C_A WHERE UNITID = ? AND year = ? AND CIPCODE = '45.06' AND AWLEVEL = 5 "
@@ -110,7 +110,7 @@ class Fields(unittest.TestCase):
 
     def test_psychology_degrees_by_series_at_one_school(self):
         page = self.ask("psychology degrees by series at UCLA",
-                        req("breakdown", measures=[M("C_A.CTOTALT", [("CIPCODE", "42")])], schools=[dict(name="UCLA", id=UCLA)],
+                        req("breakdown", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Psychology")])], schools=[dict(name="UCLA", id=UCLA)],
                             breakdown=dict(set="Degrees by series within a field", fixed=[])))
         self.assertEqual(page["kind"], "answer")
         rows = {r[0]: number(r[1]) for r in page["table"]["rows"]}
@@ -135,7 +135,7 @@ class Fields(unittest.TestCase):
 
     def test_a_series_new_in_2020(self):
         page = self.ask("data science bachelor's degrees nationally 2018 to 2024",
-                        req("group", measures=[M("C_A.CTOTALT", [("CIPCODE", "30.70"), ("AWLEVEL", "5")])], year=years(2018, 2024)))
+                        req("group", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Data science"), ("AWLEVEL", "5")])], year=years(2018, 2024)))
         cells = {r[0].split()[0]: r[2] for r in page["table"]["rows"]}
         self.assertEqual(cells["2019-20"], "not a separate category then")
         self.assertNotEqual(cells["2020-21"], "not a separate category then")
@@ -146,7 +146,7 @@ class Fields(unittest.TestCase):
     # ---- field and award level combine
     def test_one_field_by_award_level(self):
         page = self.ask("economics degrees by award level",
-                        req("breakdown", measures=[M("C_A.CTOTALT", [("CIPCODE", "45.06")])], breakdown=dict(set="Awards by level", fixed=[])))
+                        req("breakdown", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics")])], breakdown=dict(set="Awards by level", fixed=[])))
         rows = {r[0]: number(r[1]) for r in page["table"]["rows"]}
         scope = "National universe"
         total = self.v("SELECT SUM(c.CTOTALT) FROM C_A c JOIN group_membership g ON g.unitid = c.UNITID AND g.year = c.year "
@@ -172,7 +172,7 @@ class Fields(unittest.TestCase):
 
     def test_economics_doctorates_default_and_offer(self):
         page = self.ask("how many economics doctorates were awarded at Yale?",
-                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "45.06")])], schools=[dict(name="Yale", id=YALE)],
+                        req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics")])], schools=[dict(name="Yale", id=YALE)],
                             readings=[dict(term="doctorate", reading="Research doctorates")]))
         expected = self.v("SELECT CTOTALT FROM C_A WHERE UNITID = ? AND year = ? AND CIPCODE = '45.06' AND AWLEVEL = 17 AND MAJORNUM = 1",
                           YALE, self.latest)
@@ -181,7 +181,7 @@ class Fields(unittest.TestCase):
         self.assertEqual(page["offers"], ["Professional-practice doctorates"])
         state = {}
         answer.ask("how many economics doctorates were awarded at Yale?", state, self.log, call=lambda *a, **k: (json.dumps(dict(
-            kind="request", request=req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "45.06")])], schools=[dict(name="Yale", id=YALE)],
+            kind="request", request=req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics")])], schools=[dict(name="Yale", id=YALE)],
                                         readings=[dict(term="doctorate", reading="Research doctorates")]),
             edit=None, options=[], chosen=[], decline=None)), {"input_tokens": 1, "output_tokens": 1}))
         other = answer.take_offer(0, state, self.log)               # the other reading keeps the field
@@ -200,7 +200,8 @@ class Fields(unittest.TestCase):
                         req("schools", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Economics"), ("AWLEVEL", "5")])],
                             schools=[dict(name="Yale", id=YALE)]))
         self.assertNotIn("doctorates", page["interpreted"])
-        self.assertFalse(page.get("offers"))
+        self.assertEqual(page.get("offers"),          # no reading offered; the second-majors offer (2026-12-08): 165 + 47
+                         ["Including second majors would add 47 degrees (+28%). Show first and second majors?"])
 
     def test_instructional_staff_row_counts_as_the_faculty_reading(self):
         page = self.ask("How many instructional staff does Yale have?",
@@ -215,7 +216,7 @@ class Fields(unittest.TestCase):
 
     def test_the_cip_note_on_a_changed_family_not_on_the_total(self):
         page = self.ask("psychology degrees nationally 2018 to 2024",
-                        req("group", measures=[M("C_A.CTOTALT", [("CIPCODE", "42")])], year=years(2018, 2024)))
+                        req("group", measures=[M("C_A.CTOTALT", [("CIPCODE", "S:Psychology")])], year=years(2018, 2024)))
         self.assertTrue(any(CIP_NOTE in n for n in page["notes"]))    # psychology gained programs in 2020-21
         page = self.ask("degrees awarded nationally 2018 to 2024", req("group", measures=[M("C_A.CTOTALT")], year=years(2018, 2024)))
         self.assertFalse(any(CIP_NOTE in n or "Field-of-study codes changed" in n for n in page["notes"]))   # not the total

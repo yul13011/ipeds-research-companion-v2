@@ -2,13 +2,13 @@
 
 Written by `scripts/database_inventory.py` after each full rebuild. Do not edit by hand; run the script again.
 
-`data/ipeds_v2.sqlite`, generated 2026-12-06.
+`data/ipeds_v2.sqlite`, generated 2026-12-09.
 
 | | |
 | --- | ---: |
 | Tables | 107 |
-| Rows | 40,384,748 |
-| File size | 3.60 GB (3,600,662,528 bytes) |
+| Rows | 40,384,756 |
+| File size | 3.60 GB (3,600,793,600 bytes) |
 | Releases | 10 (2015-16 to 2024-25) |
 
 Tables and rows by layer:
@@ -17,7 +17,7 @@ Tables and rows by layer:
 | --- | ---: | ---: |
 | survey data | 59 | 33,333,458 |
 | IPEDS codebook | 7 | 150,853 |
-| dictionary | 17 | 8,056 |
+| dictionary | 17 | 8,064 |
 | build result | 17 | 6,862,018 |
 | housekeeping | 7 | 30,363 |
 
@@ -119,12 +119,12 @@ The layers:
 | `VALUESETS` | The codebooks' code labels for every coded variable | year, TableName, varName, Codevalue | 14 | 124,493 | 10 (2015-16 to 2024-25) | 12,382 | 12,712 | 12,468 | 12,749 | 12,495 | 11,890 | 11,593 | 13,038 | 13,023 | 12,143 |
 | `VARTABLE` | Every variable of every table, with its title and format | year, TableName, varName | 24 | 23,991 | 10 (2015-16 to 2024-25) | 2,185 | 2,159 | 2,210 | 2,246 | 2,211 | 2,439 | 2,561 | 2,685 | 2,696 | 2,599 |
 
-## Dictionary (17 tables, 8,056 rows)
+## Dictionary (17 tables, 8,064 rows)
 
 | Table | What it holds | Key columns | Columns | Rows |
 | --- | --- | --- | ---: | ---: |
 | `dict_breakdown_exceptions` | Schools whose breakdown is shown despite parts not adding up, by owner decision | breakdown_set, table, year, unitid | 6 | 2 |
-| `dict_category_codes` | The category rows of multi-row tables, with labels, defaults and the years each applies | table, column, code | 17 | 2,158 |
+| `dict_category_codes` | The category rows of multi-row tables, with labels, defaults and the years each applies | table, column, code | 18 | 2,159 |
 | `dict_comparability_breaks` | Definition changes and context notes shown on trends that cross them | kind, tables, first_release | 12 | 15 |
 | `dict_concepts` | Reviewed plain-English explanations of IPEDS ideas; the first source for what-does-it-mean questions | concept | 6 | 26 |
 | `dict_glossary` | The official IPEDS glossary, 2025-26 edition; used only for what-does-it-mean questions | term | 5 | 612 |
@@ -137,7 +137,7 @@ The layers:
 | `dict_school_nicknames` | Nicknames and abbreviations for schools | nickname | 5 | 73 |
 | `dict_special_codes` | How IPEDS's special codes (-1, -2, ...) are read | code | 8 | 36 |
 | `dict_subjects` | Approved subjects, each a set of CIP codes added together (computer science = 11.01 + 11.07); loaded into dict_category_codes at level subject | subject | 7 | 24 |
-| `dict_terms` | Words people use, their readings and the measures each reading names; settings and messages | term, reading, measure | 16 | 1,026 |
+| `dict_terms` | Words people use, their readings and the measures each reading names; settings and messages | term, reading, measure | 16 | 1,033 |
 | `dict_word_abbreviations` | Abbreviated words in school names and what they mean (st: state or saint) | abbreviation, means | 3 | 17 |
 | `dict_year_meaning` | What the year of each table means: its period, cohort rule, subject and title | table | 9 | 59 |
 
@@ -175,4 +175,4 @@ The layers:
 | `_tables` | Every table loaded from each release: source name, kind, rows read and loaded | local_table, year | 10 | 554 |
 | `sqlite_stat1` | SQLite's own statistics for its query planner | tbl, idx | 3 | 70 |
 
-Counted in 11 seconds.
+Counted in 14 seconds.

@@ -80,6 +80,7 @@ Rules:
   "mean per school"); empty if the user does not say.
 - years_shown: each ("every year", "a trend", "how has it changed since 2015"), sum ("add them up"), average ("yearly
   average"), change ("how much did it change", "the change between 2015 and 2024"), one; empty if the user does not say.
+- majors: second ("second majors only"), both ("include second majors"); empty otherwise.
 - several: one message asking two things ("which years do you have... and compare the latest year"): one complete
   request each, in order.
 - "its peers" or "peer institutions": set peers_of to the school's S tag, with operation school_vs_group.
@@ -154,6 +155,8 @@ def render(short, question, searches=None, searches_left=0, turns=(), offers=())
         also = (f" | also by subgroup, not listed (search for one if asked): {', '.join(m['variants'][:12])}"
                 if m.get("variants") else "")
         codes = f" | codes: {'; '.join(m['codes'])}" if m.get("codes") else ""
+        codes += (f" | counts only these fields of study: {'; '.join(m['fields'])} (another field: put its R row anyway; "
+                  "the app explains)") if m.get("fields") else ""
         rows.append(f"  {m['tag']} | {m['name']} | {m['period'] or ''} | {m['unit'] or ''}{codes}{cats}{b}{also}{flag}")
     section("measures", ["Measures (tag | name | period | unit):"] + rows)
     rows = []

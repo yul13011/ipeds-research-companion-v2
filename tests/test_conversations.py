@@ -31,9 +31,9 @@ def row(**k):
 class TheSet(unittest.TestCase):
     def test_shape_of_the_set(self):
         convs = {r["conv"] for r in SET}
-        self.assertEqual(len(convs), 126)       # conversations: 31 test set, 5 manual-testing, 31 finance, 30 coverage (2026-12-01),
+        self.assertEqual(len(convs), 132)       # conversations: (5 st6_ added 2026-12-08, 1 more 2026-12-09) 31 test set, 5 manual-testing, 31 finance, 30 coverage (2026-12-01),
                                                 # 18 "about" (P4, 2026-12-02), 11 step 5 (st5_, 2026-12-03 and 5.3)
-        self.assertEqual(len(SET), 218)
+        self.assertEqual(len(SET), 226)                                    # 8 st6_ turns (6 on 2026-12-08, 2 on 2026-12-09)
         self.assertEqual(len({r["conv"] for r in SET if r["source"] == "conversation"}), 31)
         test = {r["conv"] for r in SET if r["split"] == "test"}
         self.assertEqual(len(test), 10)                                    # about a third held back
@@ -72,7 +72,7 @@ class AgainstTheData(unittest.TestCase):
             for g in cg.items(r["groups"]):
                 self.assertTrue(set(g.split("|")) & (groups | KNOWN_GAPS), (r["conv"], g))
             for m in cg.items(r["measures"]):
-                self.assertTrue(any(a.split("[")[0] in measures for a in m.split("|")), (r["conv"], m))
+                self.assertTrue(any(a.strip().split("[")[0] in measures for a in m.split("|") if a.strip()), (r["conv"], m))
 
     def test_finance_and_coverage_rows_name_real_measures_schools_and_groups(self):
         latest = self.db.execute("SELECT MAX(year) FROM directory").fetchone()[0]
@@ -226,5 +226,5 @@ class DerivedColumns(unittest.TestCase):
                 self.assertEqual(r["is_correct"], "", r["id"])
             if r["source"] in ("conversation", "manual"):
                 self.assertNotIn("ask", r["expect"].split("|"), r["id"])
-        self.assertEqual(sum(r["source"] == "manual" and r["status"] in ("approved", "tested") for r in rows), 22)   # 11 manual-testing rows, 11 step 5 rows (st5_; 3 added in step 5.3)
+        self.assertEqual(sum(r["source"] == "manual" and r["status"] in ("approved", "tested") for r in rows), 30)   # 11 manual-testing rows, 11 step 5 rows (st5_; 3 added in step 5.3), 8 step 6 rows (st6_)
         self.assertEqual(len([c for c in evaluation.conversations() if c["conv"].startswith("m0")]), 11)   # run from step 3 on

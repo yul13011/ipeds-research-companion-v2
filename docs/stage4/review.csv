@@ -3027,3 +3027,82 @@ haiku_step53i,explore,faculty-changes,1,yes,yes,correct answer,,,"same figures; 
 haiku_step53i,bad,bw19,1,yes,yes,correct answer,,,"SAT 25th, median and 75th percentiles for UNC Chapel Hill (reviewed by hand, step 5.3 round 3)",1bdfca97cdc4
 haiku_step53i,bad,bw45,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",3919091f68c5
 haiku_step53i,bad,bw45,2,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3)",22f6a5fb9c25
+haiku_step6,log,15,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",10ce7a3a424e
+haiku_step6,log,24,1,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",b9ffe1755933
+haiku_step6,log,24,2,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",486388e3412a
+haiku_step6,log,24,4,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",b34a08597edf
+haiku_step6,log,24,5,yes,yes,correct answer,,,"26 schools, now with the share of the 2,339 reporting (1.1%) (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",af02d523cad7
+haiku_step6,log,24,6,no,yes,wrong reading,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",a298f5dcf40f
+haiku_step6,eval,fu_resort,1,yes,yes,correct answer,,,"Ivy League net price for grant-aided students; both kinds' columns in the request, same page (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h) (same reading as haiku_step53i)",76aa794e1fde
+haiku_step6,eval,fu_resort,2,yes,yes,correct answer,,,"sorted lowest first; same page as before (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h) (same reading as haiku_step53i)",d42e85946a60
+haiku_step6,eval,fu_go_back,1,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",82b8fc16c3d7
+haiku_step6,eval,fu_go_back,2,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",64a03821d23b
+haiku_step6,eval,fu_go_back,3,yes,yes,correct answer,,,"same page as before; the request lists the columns differently (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",f89243ce6c49
+haiku_step6,eval,fu_change_measure,2,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",845a9f0a42dc
+haiku_step6,eval,faq_services_smith,1,yes,yes,correct answer,,,"counselling, placement and childcare, all three (reviewed by hand, step 5.3 round 2) (same reading as haiku_step53h) (same reading as haiku_step53i)",1d8ece45b89c
+haiku_step6,eval,probe_al_ebooks_yale,1,yes,yes,correct answer,,,"same page as haiku_step52 (request differs only in the year's membership field or ids order) (reviewed by hand, step 5.3) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",85706ae8aeb7
+haiku_step6,eval,probe_sal_prof_smith,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",c1973cac119d
+haiku_step6,eval,probe_ef_dist_yale,1,yes,yes,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",f27d596f70ed
+haiku_step6,eval,probe_cost_tuit_smith,1,yes,yes,correct answer,,,"published tuition and fees for 2023-24, $61,568 (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",51a70abd9532
+haiku_step6,eval,probe_trend_effy_yale,1,yes,yes,correct answer,,,"(reviewed by hand, step 5.2, same page as haiku_step51) (same reading as haiku_step52) (same reading as haiku_step53) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",ad195b0a3550
+haiku_step6,owner,o46_instr_vs_faculty,1,yes,no,correct answer,,,"same page as haiku_step53h (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",124e5022f8d3
+haiku_step6,owner,o52_ivy_mit_stanford_trend,1,yes,yes,correct answer,,,"graduation rate trend for the Ivies plus MIT and Stanford (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",f679f7e4a320
+haiku_step6,explore,faculty-salaries,1,yes,yes,correct answer,,,"same figures, schools in another order (reviewed by hand, step 5.3 round 3) (same reading as haiku_step53i)",b7dc516c9a28
+haiku_step6,bad,bw04,1,yes,yes,correct answer,,,"same page as haiku_step53f (reviewed by hand, step 5.3 second question-set run) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",40ed91b1dc26
+haiku_step6,bad,bw10,1,yes,yes,correct answer,,,"same page as haiku_step53 (the request differs only in ids order or the year's membership field) (reviewed by hand, step 5.3 fixes) (same reading as haiku_step53f) (same reading as haiku_step53g) (same reading as haiku_step53h) (same reading as haiku_step53i)",1b7407b4275f
+haiku_step6,log,3,2,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",a3f7e54f6474
+haiku_step6,log,4,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",e6a4aaa692f0
+haiku_step6,log,4,5,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",505c06d098e9
+haiku_step6,log,7,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",7c11ff862ef4
+haiku_step6,log,8,2,yes,yes,correct answer,,,"degrees by level for each of the ten years at Marian University (Indianapolis); the expectation (decline or clarify) predates trends (reviewed by hand, step 6 second round)",8d8b44e47c25
+haiku_step6,log,11,1,yes,yes,correct answer,,,"each year 2015-16 to 2024-25 for the five schools, same figures at the ends (reviewed by hand, step 6 second round)",e287b9bce046
+haiku_step6,log,13,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",24f6f5f95964
+haiku_step6,log,16,2,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",5a90aeb5af78
+haiku_step6,log,55,2,yes,yes,correct answer,,,"the conversation's trend carried to the public two-year graduation rate, every release (reviewed by hand, step 6 second round)",25eeb09f4ad0
+haiku_step6,log,58,2,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",cec7f9e79959
+haiku_step6,log,58,3,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",405948edf663
+haiku_step6,log,58,7,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",830d7ae296a9
+haiku_step6,log,63,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",ad536190e4ab
+haiku_step6,log,63,2,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",58af757a7402
+haiku_step6,log,64,1,yes,no,wrong reading,model,,"WSU Tech's trend alone again: Haiku left out the Kansas two-year group (reviewed by hand, step 6 second round)",006dd63c5611
+haiku_step6,eval,fu_netprice_narrow,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",919ed2845277
+haiku_step6,eval,fu_netprice_narrow,2,yes,no,wrong reading,model,,"same page as haiku_step53i: Yale only, not the Ivy League schools of turn 1 (reviewed by hand, step 6 second round)",b2a82fb19557
+haiku_step6,eval,fu_add_year,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",485e2355c042
+haiku_step6,eval,fu_rechart,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",e5a8143625b8
+haiku_step6,eval,faq_cost_harvard,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",a771fc73fe48
+haiku_step6,eval,faq_bach_yale_1415,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",caba53b94e72
+haiku_step6,eval,faq_instr_staff_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",b371620ff701
+haiku_step6,eval,faq_ma_distance,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",48e2eb40a2ee
+haiku_step6,eval,trap_netprice_lag,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",f78ddca94707
+haiku_step6,eval,trap_medical_scope,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",f7538f47663d
+haiku_step6,eval,probe_c_mast_yale,1,yes,yes,correct answer,,,"same figure, 2,757, from the derived measure (reviewed by hand, step 6 second round)",53613914597f
+haiku_step6,eval,probe_c_doc_harv,1,yes,yes,correct answer,,,"same figure, 712; the first-majors statement is new and correct (reviewed by hand, step 6 second round)",f268af64b542
+haiku_step6,eval,probe_c_cmp_bach,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",5af782471fe9
+haiku_step6,eval,probe_al_books_harv,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",ce4d26add89a
+haiku_step6,eval,probe_sal_cmp,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",f4c1ad2fd0e2
+haiku_step6,eval,probe_f_tuitrev_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",1b122b26ac67
+haiku_step6,eval,probe_f_expenses_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",673801252147
+haiku_step6,eval,probe_f_endow_harv,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",bb52c8155186
+haiku_step6,eval,probe_eap_fac_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",ce77c33ba32a
+haiku_step6,eval,probe_om_rate_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",7378d3bdd8cd
+haiku_step6,eval,probe_om_behav,1,yes,yes,correct answer,,,"Pell recipients 63.0% beside all entering students 68.2% at ASU's main campus, the campus read stated (reviewed by hand, step 6 second round)",abf8fe5d76f3
+haiku_step6,eval,probe_effy_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",b73ed26e4918
+haiku_step6,eval,probe_ef_race_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",64dc011d8d63
+haiku_step6,eval,probe_cost_roomboard_mh,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",aca05f3d146e
+haiku_step6,eval,probe_cost_netprice_we,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",748dcbb2eb1a
+haiku_step6,eval,probe_adm_act_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",acc55d36997e
+haiku_step6,eval,probe_adm_req_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",019b43bb7529
+haiku_step6,eval,probe_cat_housing_smith,1,yes,yes,correct answer,,,"Smith provides institution-controlled housing: Yes (reviewed by hand, step 6 second round)",d24be70970c3
+haiku_step6,owner,o46_total_vs_net,1,no,yes,wrong reading,model,,"an empty definition page: no measure and no explanation of total against net price (reviewed by hand, step 6 second round)",8a8e285ffa5d
+haiku_step6,owner,o47_low_income,1,no,yes,wrong reading,model,,"the Pell share alone; the expectation asks for two to four measures (Pell share, Pell graduation rate, net price) (reviewed by hand, step 6 second round)",bbb40f0b1dbd
+haiku_step6,owner,o47_financial_health,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",309e45eaed11
+haiku_step6,owner,o52_years_grad_yale,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",a4b8f0b818c1
+haiku_step6,owner,o52_years_netprice,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",2da14e5ba036
+haiku_step6,owner,o52_netprice_trend_harvard,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",c51fba4b3b06
+haiku_step6,owner,o52_coa_trend_mit,1,yes,yes,correct answer,,,"the published total price, ten releases ($63,250 to ...); the label names it, the reading sentence was not added this time (reviewed by hand, step 6 second round)",395580b9b067
+haiku_step6,owner,o52_bigten_plus_nd,1,yes,no,wrong reading,model,,"read as a ranking, top 10 of 19: Notre Dame and the smaller Big Ten schools are left out (reviewed by hand, step 6 second round)",24bf8bd1085b
+haiku_step6,explore,faculty-changes,1,yes,yes,correct answer,,,"same figures, both from the occupational table (reviewed by hand, step 6 second round)",079eb9fd433c
+haiku_step6,bad,bw15,1,yes,yes,correct answer,,,"the published total price, the reading stated ($92,062) (reviewed by hand, step 6 second round)",d7f827bbdd63
+haiku_step6,bad,bw19,1,no,yes,wrong reading,model,,"the two SAT medians only; the 25th and 75th percentiles were left out (reviewed by hand, step 6 second round)",1bdfca97cdc4
+haiku_step6,bad,bw45,1,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",3919091f68c5
+haiku_step6,bad,bw45,2,yes,yes,correct answer,,,"same page as haiku_step53i (reviewed by hand, step 6 second round)",22f6a5fb9c25

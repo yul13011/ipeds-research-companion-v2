@@ -369,6 +369,12 @@ def run(plan_, db, result, fetch):
     years, notes, missing, tables, periods = t["years"], {}, {}, set(), {}
     series, values = [], {}                             # series: [(key, column heading, unit)]
     several = len(plan_["measures"]) > 1
+    base = lambda m: m.get("shown_as") or m["name"]
+    shared = {b for b in map(base, plan_["measures"]) if sum(base(m) == b for m in plan_["measures"]) > 1}
+    common = set.intersection(*(set(m.get("row_labels") or []) for m in plan_["measures"])) if several else set()
+    heading_of = lambda m: base(m) + ("".join(f", {x}" for x in m.get("row_labels") or [] if x not in common)
+                                      if base(m) in shared else "")   # measures with one name are told apart by their
+                                                                      # rows, as in a one-year table (2026-12-09)
 
     def put(key, heading, unit, y, value, collected=True):
         if key not in values:
@@ -396,7 +402,7 @@ def run(plan_, db, result, fetch):
                                {r[k] for r in mm["rates"] for k in ("numerator", "denominator")}) - {None})  # that names measures
             if m.get("period_pattern") and y not in periods:
                 periods[y] = period_months(fill_years(m["period_pattern"], y))
-            suffix, unit = (f": {m.get('shown_as') or m['name']}" if several else ""), fetch.unit_of(m)
+            suffix, unit = (f": {heading_of(m)}" if several else ""), fetch.unit_of(m)
             if op == "breakdown":
                 breakdown_year(plan_, m, mm, y, data, members, put, result, say, db)
                 continue
@@ -501,6 +507,16 @@ def breakdown_year(plan_, m, mm, y, data, members, put, result, say, db):
         total = total_of(data.column(loc[0], loc[1], mm["rows"], units=few)) if loc and loc[2] else None
     if total is None and not usable:                    # the measure itself, as stored that year
         total = total_of(data.column(mm["table"], mm["column"], mm["rows"], units=few))
+    got = [v for v in shown if v is not None]
+    if b.get("untested") and usable and got and total is not None and abs(sum(got) - total) > 1e-9:   # values the
+        diff = sum(got) - total                                          # build did not test: a note where they differ
+        result["notes"].append(say("breakdown parts differ", school=plan_["schools"][0]["name"] if plan_["schools"] else
+                                   plan_.get("scope") or "", year=label(y), parts=f"{sum(got):,.0f}", total=f"{total:,.0f}",
+                                   difference=f"{abs(diff):,.0f}", direction="more" if diff > 0 else "fewer"))
+    if b.get("no_total"):                               # first and second majors across fields: no total
+        if b["no_total"] not in result["notes"]:
+            result["notes"].append(b["no_total"])
+        return
     put(("total",), "Total", "count", y, total)
     if not usable:
         why = say("breakdown why " + (status[0] if status else "not collected"))

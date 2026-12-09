@@ -239,5 +239,89 @@ class Page(unittest.TestCase):
         self.assertNotIn("pa55-word", logged)
 
 
+
+@unittest.skipUnless(config.LOCAL_DB.exists(), "local database not built")
+class FeedbackBox(Page):
+    """Owner order 2026-12-09: a thumb is confirmed at once; Send always confirms; No thanks closes the box and keeps
+    the rating; the box closes at the next question; a comment attaches to the saved rating (one record)."""
+    def thumb(self):
+        self.ask()
+        self.at.feedback[-1].set_value(1).run()
+
+    def captions(self):
+        return " ".join(c.value for c in self.at.caption)
+
+    def ratings(self):
+        return [r for r in lines(self.dir.name, "feedback.jsonl") if r.get("rating") and not r.get("update")]
+
+    def form_button(self, label):
+        return next(b for b in self.at.button if b.label == label)
+
+    def test_thumb_only(self):
+        self.thumb()
+        self.assertFalse(self.at.exception)
+        self.assertIn("Thanks, your rating was recorded.", self.captions())
+        self.assertEqual([(r["rating"], r["comment"]) for r in self.ratings()], [("up", "")])
+        self.assertTrue(self.at.text_area)                               # the comment box is offered
+
+    def test_thumb_then_empty_send(self):
+        self.thumb()
+        self.form_button("Send").click().run()
+        self.assertIn("Thanks for the feedback.", self.captions())
+        self.assertFalse([t for t in self.at.text_area if t.label.startswith("Anything to add")])
+        self.assertEqual(len(lines(self.dir.name, "feedback.jsonl")), 1)  # nothing more written
+
+    def test_thumb_then_comment_and_send(self):
+        self.thumb()
+        next(t for t in self.at.text_area if t.label.startswith("Anything to add")).input("Clear answer")
+        self.form_button("Send").click().run()
+        self.assertIn("Thanks for the feedback.", self.captions())
+        rows = lines(self.dir.name, "feedback.jsonl")
+        self.assertEqual(len(self.ratings()), 1)                          # one rating, the comment attached to it
+        self.assertEqual((rows[-1]["update"], rows[-1]["comment"], rows[-1]["question_id"]),
+                         (True, "Clear answer", rows[0]["question_id"]))
+
+    def test_thumb_then_no_thanks(self):
+        self.thumb()
+        self.form_button("No thanks").click().run()
+        self.assertIn("Thanks, your rating was recorded.", self.captions())
+        self.assertFalse([t for t in self.at.text_area if t.label.startswith("Anything to add")])
+        self.assertEqual([r["rating"] for r in self.ratings()], ["up"])
+
+    def test_thumb_then_a_new_question_closes_the_box(self):
+        self.thumb()
+        self.at.chat_input[0].set_value("Yale enrollment again").run()
+        self.assertFalse(self.at.exception)
+        self.assertFalse([t for t in self.at.text_area if t.label.startswith("Anything to add")])
+        self.assertEqual([r["rating"] for r in self.ratings()], ["up"])
+
+    def test_the_other_thumb_changes_the_same_record(self):
+        self.thumb()
+        self.at.feedback[-1].set_value(0).run()
+        self.assertEqual(len(self.ratings()), 1)
+        self.assertEqual(lines(self.dir.name, "feedback.jsonl")[-1]["rating"], "down")
+
+
+class SheetUpdate(unittest.TestCase):
+    def test_a_comment_changes_the_rating_row_not_a_new_one(self):
+        class Sheet:
+            def __init__(self):
+                self.rows = [list(logmod.FEEDBACK_COLUMNS), ["t", "q1", "user", "Q", "I", "up", "", "v"]]
+            def col_values(self, n):
+                return [r[n - 1] for r in self.rows]
+            def update_cell(self, r, c, v):
+                self.rows[r - 1][c - 1] = v
+            def append_row(self, values, **k):
+                self.rows.append(values)
+        sheet = Sheet()
+        with mock.patch.object(logmod, "open_sheet", lambda tab, wanted: (sheet, list(logmod.FEEDBACK_COLUMNS))):
+            logmod.sheet_update("q1", dict(comment="Clear"), {}, "feedback", logmod.FEEDBACK_COLUMNS).join()
+            logmod.sheet_update("q2", dict(comment="New"), dict(question_id="q2", comment="New"), "feedback",
+                                logmod.FEEDBACK_COLUMNS).join()
+        self.assertEqual(sheet.rows[1][6], "Clear")
+        self.assertEqual(len(sheet.rows), 3)                             # q2 had no row: added whole
+        self.assertEqual(sheet.rows[2][1], "q2")
+
+
 if __name__ == "__main__":
     unittest.main()

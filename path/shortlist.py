@@ -120,12 +120,14 @@ class BM25:
         self.idf = idf
         self.k1, self.b = k1, b
 
-    def scores(self, text):
+    def scores(self, text, drop=None):
+        """`drop`: {key: words that key does not score on} (one word, one meaning)."""
         query = set(words(text)) & set(self.idf)
         out = {}
         for key, doc, length in zip(self.keys, self.docs, self.lengths):
+            query_k = query - drop[key] if drop and key in drop else query
             s = sum(self.idf[w] * doc[w] * (self.k1 + 1) / (doc[w] + self.k1 * (1 - self.b + self.b * length / self.avg))
-                    for w in query if w in doc)
+                    for w in query_k if w in doc)
             if s > 0:
                 out[key] = s
         return out
@@ -193,6 +195,13 @@ def build_index(db):
     except sqlite3.OperationalError:
         off = set()
     codes = code_labels(q, latest)
+    field_text = (q("SELECT statement FROM dict_terms WHERE term = 'message' AND reading = 'field of study'") or [("",)])[0][0]
+    cip_label = {code: label for code, label in q("SELECT code, label FROM dict_category_codes WHERE \"column\" = 'CIPCODE' "
+                                                  "AND level IN ('family', 'series') AND in_latest = 'yes'")}
+    fields_of = defaultdict(list)                # a table that counts only some fields of study lists them all on its
+    for t, f in q("SELECT \"table\", field FROM dict_category_codes WHERE field IS NOT NULL AND in_latest = 'yes' "   # line
+                  "ORDER BY rowid"):                                                                    # (2026-12-08)
+        fields_of[t].append(field_text.format(label=cip_label.get(f, f), code=f) if field_text else f)
     for t, v, title, desc, plain, shown, syn, first, unit, period, per_school, own_column in q(
             'SELECT "table", variable, title, long_description, plain_name, shown_name, synonyms, in_first_version, unit, '
             "period, rows_per_school, own_column FROM dict_measures"):
@@ -209,6 +218,8 @@ def build_index(db):
                                     (per_school or "").startswith("many") and len(codes.get((t, v.upper()), [])) <= CODES_UP_TO
                                     else None)          # codes of school characteristics only: a many-row table's coded
                                     # columns lay out its rows (owner decisions of 2026-12-03 and 2026-12-04)
+        if fields_of.get(t):
+            measures[f"{t}.{v}"]["fields"] = fields_of[t]
         if own_column and own_column.upper() != f"{t}.{v}".upper():   # an earlier-year copy: listed as its own column
             measures[f"{t}.{v}"]["own"] = own_column
         measures[f"{t}.{v}"]["text"] = " ".join(measures[f"{t}.{v}"][f] for f in ("main", "context", "labels"))
@@ -255,7 +266,8 @@ def build_index(db):
         codes = " + ".join(x.strip() for x in sum_of.split(",")) if level == "subject" and sum_of else code
         return field.format(label=label, code=codes)
     rows = {(t, c, code): dict(table=t, column=c, code=code, label=shown(c, code, label, level, sum_of), level=level,
-                               text=f"{label} {syn or ''}")
+                               text=f"{label} {syn or ''}", terms=tuple(tuple(words(x)) for x in [label] + (syn or "").split(";")
+                                                                        if words(x)))
             for t, c, code, label, syn, level, sum_of in q('SELECT k."table", k."column", c.code, c.label, c.synonyms, c.level, '
                                        'c.sum_of FROM row_keys k JOIN (SELECT * FROM dict_category_codes WHERE in_latest = \'yes\') c '
                                        'ON c."table" = k."table" AND UPPER(c."column") = UPPER(k."column")')}
@@ -408,7 +420,7 @@ def _get_index(db, db_path):
 
 
 def public(entry):
-    return {k: v for k, v in entry.items() if k not in ("text", "level", "labels", "off", "own", "all_codes")}
+    return {k: v for k, v in entry.items() if k not in ("text", "level", "labels", "off", "own", "all_codes", "terms")}
 
 
 def shortlist(question, db_path, carried=()):
@@ -423,6 +435,10 @@ def shortlist(question, db_path, carried=()):
             low = " " + " ".join(words(question)) + " "
             text += " " + " ".join(p for n, p in index["picker_phrases"] if f" {' '.join(words(n))} " in low)
             text = expanded(text, index)
+        if kind == "rows":                      # one word, one meaning (owner order 2026-12-09)
+            scores = bm25.scores(text)
+            found[kind] = {key: entries[key] for key in best(bm25.scores(text, one_meaning(text, entries, scores)), limit)}
+            continue
         found[kind] = {key: entries[key] for key in bm25.search(text, limit)}
     either = []
     asked = set(words(question))
@@ -525,6 +541,7 @@ def shortlist(question, db_path, carried=()):
     tables = {m["table"] for m in measures.values()}
     bm25, rows = index["rows"]
     scores = bm25.scores(question)
+    scores = bm25.scores(question, one_meaning(question, rows, scores)) if scores else scores
     for table in tables & {r["table"] for r in rows.values()}:     # the best rows of each shortlisted multi-row table:
         columns = defaultdict(dict)                                # each column judged against its own best row, so a
         for k, v in scores.items():                                # strong field of study keeps "bachelor's" (P4)
@@ -558,6 +575,43 @@ def shortlist(question, db_path, carried=()):
     short = tag({kind: [public(e) for e in found[kind].values()] for kind in LIMITS}, index)
     short["either"] = either
     return short
+
+
+def one_meaning(question, rows, keys):
+    """One word, one meaning (owner order 2026-12-09): a question word that is part of a row's whole name or synonym
+    belongs to the rows whose such term is longest in that column; the column's other rows do not score on it, so
+    "math" finds Mathematics (its synonym) and not "math and stats". A row whose own term the question says in full,
+    outside that longer term, keeps it ("full-time and part-time instructional staff": both rows). Returns {key:
+    words it does not score on}."""
+    q = words(question)
+    said = set(q)
+    def inside(t):
+        return any(tuple(q[i:i + len(t)]) == t for i in range(len(q) - len(t) + 1))
+    owners = {}                                 # (column, word) -> (length of the longest term, its rows, its words)
+    for k in keys:
+        column = rows[k]["column"].upper()
+        for t in rows[k].get("terms", ()):
+            if inside(t):
+                for w in t:
+                    n, who, _ = owners.get((column, w), (0, set(), set()))
+                    if len(t) > n:
+                        owners[(column, w)] = (len(t), {k}, set(t))
+                    elif len(t) == n:
+                        who.add(k)
+    for key, (n, who, term) in owners.items():  # a subject and a single code with one name: the subject, unless the
+        subjects = {k for k in who if rows[k].get("level") == "subject"}   # question names the code (owner order
+        if subjects and subjects != who:                                    # 2026-12-09)
+            tables = {rows[k].get("table") for k in subjects}             # within the subject's own table only
+            owners[key] = (n, subjects | {k for k in who if rows[k].get("table") not in tables
+                                          or str(rows[k].get("code")) in question.split()}, term)
+    drop = {}
+    for k in keys:
+        column, terms = rows[k]["column"].upper(), rows[k].get("terms", ())
+        lost = {w for (c, w), (_, who, term) in owners.items() if c == column and k not in who
+                and not any(set(t) <= said and not set(t) <= term for t in terms)}
+        if lost:
+            drop[k] = lost
+    return drop
 
 
 def code_labels(q, year):
@@ -648,7 +702,8 @@ def tag(short, index):
         m["breakdowns"], m["breakdowns_via_detail"] = own, [b for b in via if b not in own]
         m["detail_held"] = index.get("detail_held", {}).get(m["id"]) if m["breakdowns_via_detail"] else None
     for r in short["rows"]:
-        r["for"] = [m["tag"] for m in short["measures"] if m["table"] == r["table"]]
+        r["for"] = [m["tag"] for m in short["measures"] if m["table"] == r["table"]     # a field of study also goes on
+                    or (m.get("fields") and r["column"].upper() == "CIPCODE")]       # a measure that counts only some fields
     for m in short["measures"]:                 # a measure's category columns, with the rows shortlisted for each
         m["categories"] = [dict(column=c, default=label or "overall total",
                                 tags=[r["tag"] for r in short["rows"] if r["table"] == m["table"] and r["column"].upper() == c.upper()])

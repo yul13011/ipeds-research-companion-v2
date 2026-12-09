@@ -67,11 +67,13 @@ def numbers_check(text, sources):
 TAG = r"\b(?:" + "|".join(sorted(set(PREFIX.values()) | {"T"})) + r")\d+\b"   # a shortlist tag, as tag() writes it
 
 
-def check_say(text, from_tags, unknown, sources):
+def check_say(text, from_tags, unknown, sources, declines=False):
     """Change B (owner decision 2026-12-02): the model's short reply, kept only if every number in it is in `sources`
     (the last answer, and this one) and, when it says anything about IPEDS, it names an outside-IPEDS row, concept or
     glossary entry from the shortlist in say_from, and it names no internal shortlist tag ("G1", "M3": owner decision
-    2026-12-04). Returns (text or None, why it was dropped or None)."""
+    2026-12-04). A reply on a decline (`declines`) is a claim about what IPEDS has or doesn't, so it is kept only if it
+    names its dictionary row, whatever its wording (owner order 2026-12-08). Returns (text or None, why it was dropped
+    or None)."""
     if not text:
         return None, None
     missing = numbers_check(text, sources)
@@ -82,6 +84,8 @@ def check_say(text, from_tags, unknown, sources):
         return None, "internal tags in the reply: " + ", ".join(dict.fromkeys(tags))
     if unknown:
         return None, "say_from tags not on the shortlist: " + ", ".join(unknown)
+    if declines and not from_tags:
+        return None, "a decline's reply without its dictionary row"
     if "IPEDS" in text and not from_tags:
         return None, "a statement about IPEDS without its dictionary row"
     return text, None

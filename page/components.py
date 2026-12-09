@@ -64,7 +64,7 @@ def chart(spec):
     c = config.CHART
     unit = spec.get('unit') or 'count'
     data = pd.DataFrame(spec['points'], columns=['category', 'series', 'value'])
-    data['display_value'] = [figure((v, unit)) if v is not None else 'no value' for v in data['value']]
+    data['display_value'] = [figure((v, unit)) if pd.notna(v) else 'no value' for v in data['value']]
     temporal = spec['kind'] == 'line'
     limits = domain(list(data['value']), unit, temporal)
     scale = alt.Scale(domain=limits, zero=not temporal, nice=False)
@@ -84,22 +84,34 @@ def chart(spec):
         note = 'Gaps indicate unavailable observations.'
         if unit == 'percent' and limits != [0, 100]: note += ' Percentage trend uses a focused, labeled scale.'
     else:                                               # names wrapped, never cut off (owner decision, 2026-11-26)
-        data = data.dropna(subset=['value'])
         data['wrapped'] = data['category'].map(lambda t: '\n'.join(textwrap.wrap(str(t), 22, break_long_words=False)))
-        order = list(data['wrapped'])
+        data['position'] = data['value'].fillna(0)      # a row with no value keeps its place, labelled (2026-12-09)
+        order = list(dict.fromkeys(data['wrapped']))
         line_height = c['font_size'] + 5
         if unit == 'percent':                           # version 1's percent bars: 0, 25, 50, 75, 100
             number = alt.Axis(format='.0f', values=[v for v in (0, 25, 50, 75, 100) if limits[0] <= v <= limits[1]], labelOverlap=False)
         encoding = dict(x=alt.X('value:Q', title=y_title, scale=scale, axis=number),
                         y=alt.Y('wrapped:N', sort=order, title=None, axis=alt.Axis(labelAngle=0, labelLimit=0, labelLineHeight=line_height,
                                                                                     labelExpr="split(datum.label, '\\n')")))
+        several = len(names) > 1                        # every column of figures in the table (2026-12-09)
+        if several:
+            encoding.update(color=alt.Color('series:N', scale=alt.Scale(domain=names, range=c['palette'][:len(names)] or c['palette']),
+                                            legend=alt.Legend(orient='top', title=None, labelLimit=320, columns=1, direction='vertical')),
+                            yOffset=alt.YOffset('series:N', sort=names))
         base = alt.Chart(data).encode(tooltip=tooltip)
-        bars = base.mark_bar(size=18, color=c['palette'][0]).encode(**encoding)
-        labels = base.mark_text(align='left', dx=6, fontSize=12, color=c['text']).encode(**encoding, text='display_value:N')
+        bars = base.transform_filter('isValid(datum.value)').mark_bar(
+            size=12 if several else 18, **({} if several else dict(color=c['palette'][0]))).encode(**encoding)
+        labels = base.mark_text(align='left', dx=6, fontSize=12, color=c['text']).encode(
+            **dict(encoding, x=alt.X('position:Q', scale=scale, axis=number, title=y_title), color=alt.value(c['text'])),
+            text='display_value:N')
         zero = alt.Chart(pd.DataFrame({'baseline': [0]})).mark_rule(color='#8D989E', strokeWidth=1).encode(x=alt.datum(0))
         tallest = max((w.count('\n') + 1) * line_height + 14 for w in order)
-        graph = (bars + labels + zero).properties(height=max(180, 72 + len(order) * max(40, tallest)))
+        each = max(40, tallest, 16 * len(names) + 12)
+        graph = (bars + labels + zero).properties(height=max(180, 72 + len(order) * each))
         note = 'Values are labeled; missing observations are not zero.'
+    if spec.get('title'):                               # what the chart shows: measure, schools, period (2026-12-09)
+        graph = graph.properties(title=alt.TitleParams(textwrap.wrap(spec['title'], 90), anchor='start', fontSize=13,
+                                                       fontWeight='normal', color=c['text']))
     graph = graph.properties(width='container', padding={'left': 8, 'right': 64, 'top': 12, 'bottom': 8}).configure(font=c['font']).configure_axis(
         labelFontSize=c['font_size'], titleFontSize=c['font_size'], labelColor=c['text'], titleColor=c['text'],
         gridColor=c['grid'], domainColor=c['domain']).configure_legend(labelFontSize=12).configure_view(stroke=None)

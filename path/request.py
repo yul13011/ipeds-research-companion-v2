@@ -28,6 +28,7 @@ measure and any group; no part is specific to one kind of question.
     schools_shown  each school, the total, or the mean per school (SCHOOLS_SHOWN); None: the code's default
     years_shown    one year, each year, the sum or yearly average over the years, or the change (YEARS_SHOWN); None:
                 one year for one year, each year for a period (Part A, owner decision 2026-12-02)
+    majors      for degrees awarded: first majors (the default), second majors, or both (MAJORS; owner order 2026-12-08)
 
 Reserved for the next stage, not built: `formula` (ratio, difference, percent change, share of
 total across measures) and `category_sets` (several categories of one breakdown combined). Both
@@ -49,7 +50,8 @@ OPERATIONS = {
     "data_exists": "what data exists on a topic, and for which years",
 }
 LIST_FIELDS = ("measures", "schools", "groups", "plus_schools", "conditions", "readings")
-SCALAR_FIELDS = ("operation", "peers_of", "breakdown", "split_by", "sort", "year", "topic", "schools_shown", "years_shown")
+SCALAR_FIELDS = ("operation", "peers_of", "breakdown", "split_by", "sort", "year", "topic", "schools_shown", "years_shown",
+                 "majors")
 COMPARISONS = (">", ">=", "<", "<=", "=", "!=")
 YEAR_KINDS = ("fall", "fiscal year", "academic year", "aid year", "entering cohort", "class year", "calendar year", "latest")
 MISSING = ("measure", "group", "calculation", "breakdown", "not in IPEDS", "not a data question", "other")   # never
@@ -58,6 +60,7 @@ MEMBERSHIP = ("each year", "today")         # a group over time: each year's own
 SPANS = ("one year", "from a year on", "a range of years", "the last N years", "the change between two years")
 SCHOOLS_SHOWN = ("each", "total", "average")   # average: the mean per school, N stated; rates stay pooled from counts
 YEARS_SHOWN = ("one", "each", "sum", "average", "change")   # change: the difference and the percent change
+MAJORS = ("first", "second", "both")           # terms.csv `majors`: the MAJORNUM rows each reads
 
 
 def obj(**props):
@@ -117,6 +120,7 @@ def reply_schema():
         general=STRING,                                          # define, as a last resort: a short explanation
         schools_shown=or_none({"enum": list(SCHOOLS_SHOWN)}),
         years_shown=or_none({"enum": list(YEARS_SHOWN)}),
+        majors=or_none({"enum": list(MAJORS)}),
     )
     return obj(
         kind={"type": "string", "enum": ["request", "options", "choose", "decline", "answer_about", "search", "several"]},
@@ -140,7 +144,9 @@ def request_from_wire(r, tags, unknown=None):
         return None
     def rows_for(table, tag_list):
         pairs = [look(t, "rows") for t in tag_list or []]
-        return [dict(column=p[1], code=p[2]) for p in pairs if p and (table is None or p[0] == table)]
+        return [dict(column=p[1], code=p[2], **({} if table is None or p[0] == table else {"table": p[0]}))
+                for p in pairs if p]                    # a row of another table is kept, marked, for the field rule
+                                                        # (resolve.field_rows), which drops it if unused
     measures = []
     for m in r.get("measures") or []:
         mid = look(m["measure"], "measures")
@@ -174,6 +180,7 @@ def request_from_wire(r, tags, unknown=None):
         explain=[x for x in map(explained, r.get("explain") or []) if x] if r["operation"] == "define" else [],
         general=(r.get("general") or "").strip() or None if r["operation"] == "define" else None,
         schools_shown=r.get("schools_shown") or None, years_shown=r.get("years_shown") or None,
+        majors=r.get("majors") or None,
     )
 
 
@@ -218,7 +225,8 @@ def to_wire(r, tags):
     table = lambda mid: mid.partition(".")[0]
     return dict(
         operation=r["operation"],
-        measures=[dict(measure=t("measures", m["id"]), row=[t("rows", (table(m["id"]), p["column"], p["code"])) for p in m["row"]])
+        measures=[dict(measure=t("measures", m["id"]), row=[t("rows", (p.get("table") or table(m["id"]), p["column"], p["code"]))
+                                                            for p in m["row"]])
                   for m in r["measures"]],
         schools=[dict(name=s["name"], school=t("schools", s["id"]) if s["id"] else None) for s in r["schools"]],
         plus_schools=[t("schools", u) for u in r.get("plus_schools") or []],
@@ -231,7 +239,7 @@ def to_wire(r, tags):
         split_by=r["split_by"], sort=r["sort"], year=r["year"], topic=r["topic"],
         explain=[t(x["kind"], x["key"]) for x in r.get("explain") or []], general=r.get("general") or "",
         readings=[t("readings", (x["term"], x["reading"])) for x in r["readings"]],
-        schools_shown=r.get("schools_shown") or "", years_shown=r.get("years_shown") or "",
+        schools_shown=r.get("schools_shown") or "", years_shown=r.get("years_shown") or "", majors=r.get("majors") or "",
     )
 
 
@@ -286,7 +294,8 @@ def empty(operation="schools"):
     """A request with every part present and empty."""
     return {"operation": operation, "measures": [], "schools": [], "groups": [], "peers_of": None, "conditions": [],
             "breakdown": None, "split_by": None, "sort": None, "year": no_year(), "topic": None,
-            "readings": [], "explain": [], "general": None, "plus_schools": [], "schools_shown": None, "years_shown": None}
+            "readings": [], "explain": [], "general": None, "plus_schools": [], "schools_shown": None, "years_shown": None,
+            "majors": None}
 
 
 def same(a, b):
@@ -304,7 +313,7 @@ def used_ids(request):
     for m in request["measures"]:
         ids["measure"].add(m["id"])
         for pair in m["row"]:
-            ids["row"].add((m["id"].partition(".")[0], pair["column"].upper(), pair["code"]))
+            ids["row"].add((pair.get("table") or m["id"].partition(".")[0], pair["column"].upper(), pair["code"]))
     for c in request["conditions"]:
         ids["measure"].add(c["measure"])
     ids["school"] |= {s["id"] for s in request["schools"] if s["id"] is not None}

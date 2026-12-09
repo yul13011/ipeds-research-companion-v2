@@ -186,13 +186,19 @@ def send_feedback(s, log, **row):
 
 
 def rate(question, page, key):
+    """A thumb: saved at once and confirmed. The other thumb later changes the same record (owner order 2026-12-09)."""
     s = st.session_state
     value = s.get(key)
     if value is None: return
-    rating = 'up' if value == 1 else 'down'
-    sent = send_feedback(s, Log(context=dict(who=s.who)), question_id=page['question_id'], question=question,
+    rating, qid = ('up' if value == 1 else 'down'), page['question_id']
+    given = s.setdefault('feedback_given', {}).get(qid)
+    if given and given['sent']:
+        Log(context=dict(who=s.who)).feedback_update(qid, rating=rating)
+        given.update(rating=rating, open=not given.get('closed'))
+        return
+    sent = send_feedback(s, Log(context=dict(who=s.who)), question_id=qid, question=question,
                          interpreted_as=interpreted_of(page), rating=rating, comment='')
-    s.setdefault('feedback_given', {})[page['question_id']] = dict(rating=rating, sent=sent)
+    s['feedback_given'][qid] = dict(rating=rating, sent=sent, open=sent, note=say('feedback_rated') if sent else say('feedback_limit'))
 
 
 def render_trace(page):
@@ -204,25 +210,30 @@ def render_trace(page):
             st.caption(' · '.join(f'{label} {at:.1f} s' for label, at in page['steps']))
 
 
-def render_feedback(question, page):
-    """Thumbs up or down under each answer, then an optional comment. No name or email is asked (P5)."""
+def render_feedback(question, page, latest=True):
+    """Thumbs up or down under each answer. A thumb is saved and confirmed at once; a box then offers a comment, with
+    Send (always confirmed, with or without a comment) and No thanks (closes it, the rating kept). The box closes when
+    the next question is asked. A comment attaches to the saved rating. No name or email is asked (P5; owner order
+    2026-12-09)."""
     qid = page.get('question_id')
     if not qid or page.get('stopped'): return
     s = st.session_state
     st.feedback('thumbs', key=f'rating_{qid}', on_change=rate, args=(question, page, f'rating_{qid}'))
     given = s.get('feedback_given', {}).get(qid)
     if not given: return
-    if not given['sent']:
-        st.caption(say('feedback_limit')); return
-    if given.get('commented'):
-        st.caption(say('feedback_thanks')); return
+    if given.get('note'): st.caption(given['note'])
+    if not (given['sent'] and given.get('open') and latest): return
     with st.form(f'comment_{qid}', border=False, clear_on_submit=True):
         text = st.text_area(say('feedback_comment'), max_chars=2000, height=68, key=f'comment_text_{qid}')
-        if st.form_submit_button(say('feedback_send')) and text.strip():
-            given['sent'] = send_feedback(s, Log(context=dict(who=s.who)), question_id=qid, question=question,
-                                          interpreted_as=interpreted_of(page), rating=given['rating'], comment=text.strip())
-            given['commented'] = given['sent']
-            st.rerun()
+        with st.container(horizontal=True, gap='small'):
+            send = st.form_submit_button(say('feedback_send'))
+            skip = st.form_submit_button(say('feedback_no_thanks'), type='tertiary')
+    if send or skip:
+        given.update(open=False, closed=True)
+        if send and text.strip():
+            Log(context=dict(who=s.who)).feedback_update(qid, comment=text.strip())
+        given['note'] = say('feedback_thanks') if send else say('feedback_rated')
+        st.rerun()
 
 
 def render_app_feedback():
@@ -334,7 +345,7 @@ def render_chat():
                     render_answer(page, f'answer_{s.transcript_revision}_{i}', latest=(i == len(s.turns) - 1 and not pending),
                                   on_button=queue_button, model=s.model_choice)
                     render_trace(page)
-                    render_feedback(question, page)
+                    render_feedback(question, page, latest=(i == len(s.turns) - 1 and not pending))
             if pending:
                 with st.chat_message('user'): st.write(pending['question'])
                 pending_slot = st.empty()

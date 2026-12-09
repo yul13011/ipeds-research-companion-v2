@@ -1091,3 +1091,94 @@ The score effect is in the P6 runs (both runs use the audited instructions; P5 c
   - A "yes" with no offer open after it gets "Which schools would you like to compare with {schools}?" (new terms.csv message "which schools").
   - Before, it got the generic "no options open" question.
 - **"that group" (found in the round 3 run, fixed before publishing):** when the model's decline names no group, the two group lines say "that group" (terms.csv message).
+
+## 2026-12-08: step 6 maintenance, fields of study (owner)
+Approved from `docs/reports/STEP6_FIELDS_FINDINGS.md`, with three adjustments (owner review, 2026-12-08).
+- **Change B, claims about coverage (adjustment 1):** a reply on a decline, or a reply explaining the last decline, is a claim about what IPEDS has or doesn't. It is kept only if it names its dictionary row (`say_from`), whatever its wording. Before, only a reply containing the word "IPEDS" needed one.
+  - Not applied to clarifying questions.
+  - Not applied to a reply about the figures of the last answer (the "about" set): those keep the number and tag checks. The rule reads which kind of reply it is, not its words.
+- **Enrollment by major (item 1):**
+  - New category_codes.csv column `field`: on a table that counts only some fields of study, the CIP family or series each row counts. Filled on the nine all-students rows of `EFCP` `EFCIPLEV`: 101 = 13, 201 = 14, 301 = 26, 401 = 27, 501 = 40, 601 = 52, 716 = 22.01, 816 = 51.04, 916 = 51.12. The build checks that each value is a CIP family or series row.
+  - A field named on such a measure is read at its row: engineering (14, or the subject Engineering) is `EFCIPLEV` 201.
+  - Any other field is declined with the new message "field not collected", which names the nine from their dictionary labels. It offers the same field, schools and years as degrees awarded (`C_A.CTOTALT`, the message row's `measure`), which "yes" carries out. This is one general rule, with no per-field rows.
+  - The shortlist line of such a measure lists the fields it counts.
+  - The model's request may carry a field row from another table; it is kept for this rule and otherwise dropped, as before.
+  - The terms.csv statement "enrollment by major" now says four-year schools and even-numbered fall terms (checked: every EFCP school in 2024 is four-year).
+- **Degrees by level for a subject (item 2):**
+  - A breakdown held at a value that adds up codes (a subject; first and second majors) counts as tested when the set is tested at each of its codes.
+  - A breakdown at values the build did not test is no longer declined. It is shown, with the message "breakdown parts differ" only where the parts and the total truly differ (school, year, the size and direction of the difference). The old message "breakdown does not add up", which printed `CIPCODE = S:…; MAJORNUM = 1`, is removed.
+  - **Guard (adjustment 3):** the app never selects an award level the user didn't ask for. The set's own column is never held at one value: a fixed value or row on it is dropped, so the breakdown shows every level. A breakdown that can't be shown is explained, and its offer is the figure without the breakdown, never one level.
+  - The look-around lists only award levels whose role is `part`, never a total ("Degrees total" and "Degrees/certificates total").
+- **First and second majors (item 3):**
+  - New request field `majors`: first (the default), second or both. terms.csv `majors` names the row each reads (`MAJORNUM = 1`, `2`, `1+2`). The prompt gained one line; it is 1,509 of 1,520 words.
+  - New category row `C_A` `MAJORNUM` `1+2`, "First and second majors", `sum_of` 1, 2, with the new `level` value `sum`: a row the app adds up when it reads the data.
+  - Labels, from the rows' statements:
+    - first: "First majors only: a student's second major is not counted." (shown on every completions answer);
+    - second: "Second majors only: degrees counted where this field was the student's second major.";
+    - both (adjustment 2): "First and second majors: counts majors in this field, so a student with both majors in it is counted twice (rare)."
+  - **The offer:** under an answer that counts first majors in one field or subject, when second majors for the same schools, years and rows would add at least 2%, the app shows "Including second majors would add N degrees (+p%). Show first and second majors?" "Yes" runs it with `majors` = both. The 2% is the terms.csv setting "second majors offer" (`added >= 2`), confirmed by the owner. There is no offer on a breakdown by field or for all fields.
+  - **Guardrail:**
+    - "Both" applies only within one field or subject.
+    - All fields (CIP level `total`), or parts combined into one figure: first majors are kept, with "majors kept first".
+    - A breakdown by field of study shows each field with both and no total, with "majors no total".
+- **Second majors in C_A (verified):** in every release from 2015 to 2024; at degree levels only (associate's to doctorates), never certificates. Nationally in 2023-24 they add 4.6% to bachelor's degrees and 0.3% or less at other levels; at Yale, MIT, Harvard and UNC they add 15% to 28% to bachelor's degrees.
+- **The six st6 rows in docs/evaluation/questions.csv are approved** (status `approved`).
+
+## 2026-12-09: step 6 maintenance, second round (owner)
+
+The owner held the runs until four fixes were in, so one run cycle measures the finished round.
+
+- **Enrollment by major for a field it does not count (fix 1).**
+  - Why it failed: the model declined on its own. It left the field out of its request, because the shortlist listed each CIP row only against the degree measures. So the app's "field not collected" check never ran, and the model's reply was dropped under Change B.
+  - Fix, in the shortlist: a CIP row is also listed against any measure that counts only some fields (category_codes.csv `field`). That measure's line adds: "another field: put its R row anyway; the app explains".
+  - That line is shortlist text, outside the 1,520-word instruction limit. The prompt stays at 1,509.
+  - Live checks: computer science, economics and nursing each give the nine-fields message with the degrees offer (2 tries each). Engineering still answers.
+- **One word, one meaning (fix 2).**
+  - A question word that is part of a category row's whole name or synonym belongs to the rows whose such term is longest in that column. The column's other rows do not score on that word in the shortlist.
+  - Example: "math" finds Mathematics (CIP 27.01, the reviewed choice). It no longer finds the subject "Mathematics and statistics", whose words are "math and stats". "math and stats" finds the subject.
+  - Exception: a row keeps the word when the question says one of its terms in full, outside the longer term. So "full-time and part-time instructional staff" keeps both rows.
+  - The rule lives in `shortlist.one_meaning`, a general step with no word list. The words themselves stay in the dictionary.
+  - The conflicting rows and the other words with the same overlap are listed in the round's report.
+- **Several measures with a breakdown (fix 3).**
+  - Such a request is answered one page per measure, through the existing several-answers path. Before, it was answered on the first measure alone.
+  - A measure with no value at all, beside one with data, becomes one line on the first page instead of a table of "no value". New terms.csv message: "measure no value".
+- **The chart (fix 4).**
+  - A bar chart shows every column of figures in its table, when the columns share a unit. Mixed units get no chart; the table alone is shown.
+  - A row with no value keeps its place in the chart, labelled "no value".
+  - Every chart has a title giving the measure, the schools or group (more than three are counted) and the period.
+  - There is no chart with fewer than two figures, or for a trend with fewer than two years held.
+  - One school's figures stay a table, as before.
+  - Tests check the chart's points against the table's rows.
+- **Two st6 rows added** (`manual:st6_net_price:1` and `:2`, status `approved`, by this owner order). Corrected the same day to the owner's own wording and figures:
+  - turn 1: "Yale's net price for families earning under $30k": the $0–30,000 band, $17,633 (2023-24); the all-students $22,408 must not be shown;
+  - turn 2: "how does that compare to Harvard?": Yale $17,633 beside Harvard $8,697, $0–30,000, 2023-24; the all-students $17,525 and $22,408 must not be shown.
+- **The chart title (owner, same day):** the title names the measure with the rows it shows (for example the field and the major) and any fixed labels, the schools, and the period; a trend's period is its own year labels.
+
+## 2026-12-09: step 6 maintenance, third round (owner)
+
+- **A stated income range picks its band (the 5.3 rule).** The code already did this (6 of 6 tries). Now "Interpreted as", the table and the chart title name the band and the year whenever fewer than all bands are asked (`place_parts` puts the named bands among the fixed labels).
+- **Two measures that one breakdown already covers make one page.** Net price is held twice, for private and public schools; asked by income, both give the same page. The several-measures split (fix 3) now keeps one page for measures whose plans are the same (same measure and row, breakdown and schools). Found in the st6 rerun, where the Harvard turn showed the same table twice.
+- **Feedback (owner a to e):**
+  - a thumb click confirms at once: "Thanks, your rating was recorded." (wording.json `feedback_rated`);
+  - Send always confirms;
+  - "No thanks" beside Send closes the box and keeps the rating; the box also closes when the next question is asked (it is shown only under the latest answer);
+  - one rating is one record: a comment, or a changed thumb, updates the saved rating for the same question id (`Log.feedback_update`: on disk a line marked `update`, in the hosted sheet the row's cells, falling back to a new row if the row is not found);
+  - duplicates so far: the local feedback file holds 2 rows, none duplicated; the hosted sheet could not be read here, but by the old code every comment sent added a second row for its question.
+
+## 2026-12-09: step 6 maintenance, fourth round (owner, before the push)
+
+- **A reading adds no copy of a stated measure.** A measure the user stated on a detailed table (degrees on the completions table, `C_A`) counts as the term's own summary measure (`DRVC`) stated, through `detail_links`. So a chosen reading such as "degrees: Degrees by level" adds no second copy of each level. This was the cause of every split page naming all the measures, and of the 20-second limit: seven measures × 38 fields × ten years on each page.
+- **A breakdown keeps the parts asked for, never all of them.**
+  - A rows breakdown (degrees by field of study) is limited to the set's own parts that the request names.
+  - A named field that is not one of the set's parts (a subject or a series, such as computer science) is read as that row of each measure, and the breakdown is dropped. Computer science within degrees by field is computer science's own figures. A summary measure moves to its detailed equivalent to carry the field.
+  - Two or more such fields are left as asked for now.
+- **Trend columns of one measure at several rows** name their rows (the level), as one-year tables already did.
+- **A subject and a single code with the same name: the subject wins, unless the question names the code** (for example "CIP 11.07").
+  - Applied in the shortlist's one-word-one-meaning step, so it covers every clash without a word list.
+  - The 12 clashes, all on the completions table's CIPCODE: computer science (11.07), data science (30.70), economics (45.06), education (13), engineering (14), journalism (09.04, against the subject "Communication and journalism"), mathematics and statistics (27), physical sciences (40), psychology (42), public health (51.22), social work (44.07), statistics (27.05).
+  - Live check: "How many computer science bachelor's degrees did Yale award?" gave the subject (11.01 + 11.07), 150, in 5 of 5 tries.
+  - The rule applies within the subject's own table only. The programs table (`CDEP`) has no subjects, so its rows are unaffected.
+  - 11 of the 12 subjects are exactly one code (Economics = 45.06, Psychology = 42 …); only computer science adds two. A subject made of one code is read as that code (`resolve.one_code_subjects`), so the code's own rules, such as series within a family, still apply when the shortlist offers the subject.
+  - Tests that sent the single code for a question naming the field only in words now send the subject, which is what the model is shown. The P4 test that listed 11.07 beside the subject now checks that it is not listed.
+- **Yale's $0–30,000 net price confirmed by a direct query:** $17,633. It is `NPT412` (private schools; average net price, income $0–30,000, students awarded Title IV aid, 2023-24), UNITID 130794, in the 2024-25 release's `COST2_2024_NetPrice` and the slice's `COST2_NETPRICE` (year 2024). Harvard (166027) is $8,697.
+- **`manual:st6_yale_cs_levels` accepts either form (owner, 2026-12-09):** operation "breakdown" (awards by level), or one column per degree level (operation "schools", six `C_A.CTOTALT` measures). The expectation lists both, as `breakdown|schools` and with the measures alternative `||`.

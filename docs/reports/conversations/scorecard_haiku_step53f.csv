@@ -84,7 +84,7 @@ C31,2,dev,in the past 10 years,answer,answer,no,ok,ok,FAIL,ok,"page: figure nati
 C31,3,dev,add them up,answer,answer,no,ok,ok,FAIL,ok,"page: figure national ten years summed 661,631 not in table",11.21,0.001006,
 m01_womens_colleges,1,dev,"What is Mount Holyoke College's admissions rate, and how does it compare to other women's colleges?",answer|clarify,answer,yes,ok,,ok,,,11.71,0.001604,
 m01_womens_colleges,2,dev,Compare to other women's colleges,clarify|decline,clarify,yes,ok,,,,,8.03,0.001619,kept
-m01_womens_colleges,3,dev,Yes,answer,clarify,no,FAIL,,FAIL,,kind: got clarify; page: shows 'no options open',3.24,0.000439,
+m01_womens_colleges,3,dev,Yes,clarify,clarify,no,ok,,FAIL,,page: shows 'no options open',3.24,0.000439,
 m02_econ_phd,1,dev,econ phd enrollment over the years,clarify|decline,decline,no,ok,,FAIL,,page: shows 'Bureau of Economic Analysis',15.85,0.003165,kept
 m03_endowment,1,dev,what is the average endowement of private non profits?,answer,answer,yes,ok,,ok,,,10.64,0.001747,
 m03_endowment,2,dev,is this the average or total,answer,decline,no,FAIL,,FAIL,,kind: got about/decline; page: missing 'schools',4.38,0.001113,kept

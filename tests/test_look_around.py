@@ -104,7 +104,8 @@ class OnTheData(unittest.TestCase):
         cip = [r for r in s["rows"] if r["table"] == "C_A" and r["column"] == "CIPCODE"]
         self.assertEqual(cip[0]["code"], "S:Computer science")
         self.assertEqual(cip[0]["label"], "Computer science (CIP 11.01 + 11.07)")
-        self.assertIn("Computer Science (CIP 11.07)", [r["label"] for r in cip])   # its part, told apart
+        self.assertNotIn("Computer Science (CIP 11.07)", [r["label"] for r in cip])   # one name: the subject only, unless
+                                                                                       # the code is named (owner order 2026-12-09)
 
     def test_nothing_found_makes_no_offer(self):
         none = self.db.execute("SELECT UNITID FROM C_A GROUP BY UNITID HAVING SUM(CIPCODE LIKE '11%') = 0 AND "

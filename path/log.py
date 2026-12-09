@@ -63,6 +63,14 @@ class Log:
         if self.to_sheet:
             to_sheet(feedback_values(row), config.FEEDBACK_TAB, FEEDBACK_COLUMNS)
 
+    def feedback_update(self, question_id, **fields):
+        """A change to a rating already saved, such as its comment or the other thumb: the same record, never a second
+        one (owner order 2026-12-09). The disk log adds a line marked `update`; the sheet changes that row's cells."""
+        row = {**self.context, "question_id": question_id, "update": True, **fields}
+        self.write("feedback.jsonl", row)
+        if self.to_sheet:
+            sheet_update(question_id, fields, feedback_values(row), config.FEEDBACK_TAB, FEEDBACK_COLUMNS)
+
     def decline(self, row):
         self.write("declines.jsonl", row)
 
@@ -177,5 +185,27 @@ def to_sheet(values, tab=None, wanted=QUESTION_COLUMNS):
         except Exception:
             _note.exception("question sheet: the row was not written (it is in the disk log)")
     thread = threading.Thread(target=add, daemon=True)
+    thread.start()
+    return thread
+
+
+def sheet_update(question_id, fields, fallback, tab, wanted):
+    """Change the cells of the question's latest row, on a background thread; a row not found (its write failed) is
+    added whole instead. A failure is noted in the host's log only; the disk log already has the change."""
+    def change():
+        try:
+            with _SHEET["lock"]:
+                ws, header = open_sheet(tab, wanted)
+                ids = ws.col_values(header.index("question_id") + 1)
+                rows = [i + 1 for i, v in enumerate(ids) if i and v == question_id]
+                if not rows:
+                    ws.append_row(["" if fallback.get(c) is None else fallback[c] for c in header], value_input_option="RAW",
+                                  table_range="A1")
+                    return
+                for name, value in fields.items():
+                    ws.update_cell(rows[-1], header.index(name) + 1, value)
+        except Exception:
+            _note.exception("question sheet: the change was not written (it is in the disk log)")
+    thread = threading.Thread(target=change, daemon=True)
     thread.start()
     return thread

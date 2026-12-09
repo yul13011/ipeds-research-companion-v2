@@ -105,7 +105,10 @@ def checked_say(reply, state, page, row):
     memory = state.get("memory") or []
     sources = (memory[-1].get("sources") or [] if memory else []) + \
         [x for p in page.get("pages") or [page] for x in summary.sources_of(p) + [p.get("message") or ""]]
-    text, dropped = summary.check_say(reply["say"], reply.get("say_from"), reply.get("say_unknown"), sources)
+    declines = page.get("kind") == "decline" and (not page.get("about") or bool(state.get("last_decline")))   # a decline,
+    # or a reply explaining the last decline: a claim about what IPEDS has (owner order 2026-12-08); a question, or a
+    # reply about the figures of the last answer, keeps the checks above
+    text, dropped = summary.check_say(reply["say"], reply.get("say_from"), reply.get("say_unknown"), sources, declines)
     row["say"], row["say_dropped"] = reply["say"], dropped
     if text and page.get("about"):
         page["message"] = text
@@ -120,7 +123,13 @@ def finish(out, state, db, log, row):
         pages = [finish(o, state, db, log, p) for o, p in zip(out["outcomes"], parts)]
         row.update(outcome="many", parts=[{k: p.get(k) for k in ("part", "outcome", "request", "rows", "interpreted", "had_value")}
                                          for p in parts])
-        return dict(kind="many", pages=pages)
+        empty = [i for i, p in enumerate(parts) if p.get("outcome") == "ready" and not p.get("had_value")]
+        if out.get("split") == "measures" and empty and any(p.get("had_value") for p in parts):   # a measure with no
+            said = [fetch.say(db, "measure no value", what=out["names"][i])   # value
+                    for i in empty]                                     # beside one with data: one line, not a
+            pages = [p for i, p in enumerate(pages) if i not in empty]          # table of "no value" (owner, 2026-12-09)
+            pages[0]["notes"] = said + (pages[0].get("notes") or [])
+        return pages[0] if len(pages) == 1 else dict(kind="many", pages=pages)
     row["outcome"] = out["kind"]
     state["offers"] = None                              # every turn makes its own offers (change A)
     if out.get("log"):                                  # the model's own explanation: log only, never shown
@@ -150,6 +159,10 @@ def finish(out, state, db, log, row):
             page["message"] = look["message"]
             plan.setdefault("offers", []).extend(look["offers"])
             page["offers"] = (page.get("offers") or []) + [o["label"] for o in look["offers"]]
+        extra = result.get("second_majors")             # first and second majors (owner order 2026-12-08)
+        if extra:
+            plan.setdefault("offers", []).append(extra)
+            page["offers"] = (page.get("offers") or []) + [extra["label"]]
         state["offers"] = plan.get("offers") or None    # a button under the answer, such as "Today's schools only"
         if out.get("instead"):
             page["message"] = out["instead"]

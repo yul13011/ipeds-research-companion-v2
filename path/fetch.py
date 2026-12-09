@@ -39,11 +39,12 @@ class Data:
         return dict(self.q(f'SELECT UNITID, "{column}" FROM "{table}" WHERE {" AND ".join(where)}', *args))
 
     def parts_of(self, table, column, code):
-        """The codes a series or subject row adds up in this year (category_codes.csv `sum_of`; subjects.csv), or None."""
+        """The codes a series, subject or summed row (first and second majors) adds up in this year (category_codes.csv
+        `sum_of`; subjects.csv), or None."""
         if not hasattr(self, "_parts"):
             self._parts = {}
             for t, c, k, summed, years in self.q('SELECT "table", "column", code, sum_of, years FROM dict_category_codes '
-                                                 "WHERE level IN ('series', 'subject') AND sum_of IS NOT NULL"):
+                                                 "WHERE level IN ('series', 'subject', 'sum') AND sum_of IS NOT NULL"):
                 first, _, last = (years or "0-9999").partition("-")
                 if int(first) <= self.year <= int(last or first):
                     self._parts[(t, c.upper(), str(k))] = [x.strip() for x in summed.split(",") if x.strip()]
@@ -215,11 +216,13 @@ def fetch(plan, db):
     if plan.get("trend"):                               # chosen years, or one earlier year: path/trend.py
         from path import trend
         trend.answer(plan, db, result, sys.modules[__name__])
+        second_majors(plan, db, result)
         return result
     data = Data(db)
     plan = with_conditions(plan, data, result)
     OPS[plan["operation"]](plan, data, result)
     look_around(plan, db, result)                       # change C: an empty field of study, its related rows
+    second_majors(plan, db, result)
     campus_notes(plan, data, result, shown_schools(plan, result))
     if getattr(data, "unlabelled", False):              # a coded answer the codebook gives no label for
         result["notes"].append(say(db, "no label"))
@@ -528,6 +531,19 @@ def breakdown(plan, data, result):
         result["rows"].append(row)
     if hidden:
         result["notes"].append(f"{hidden} categories have no row reported and are not shown.")
+    if b.get("no_total"):                               # first and second majors across fields (owner order 2026-12-08)
+        result["notes"].append(b["no_total"])
+        return
+    if b.get("untested") and total is not None:         # values the build did not test: a note only where they differ
+        for name, ids in targets:
+            k = 1 + [n for n, _ in targets].index(name)
+            got = [r[k][0] for r in result["rows"] if r[k] is not None]
+            whole = [total[u] for u in ids if total.get(u) is not None]
+            if got and whole and abs(sum(got) - sum(whole)) > 1e-9:
+                diff = sum(got) - sum(whole)
+                result["notes"].append(say(data.db, "breakdown parts differ", school=name, year=m.get("period") or data.year,
+                                           parts=f"{sum(got):,.0f}", total=f"{sum(whole):,.0f}", difference=f"{abs(diff):,.0f}",
+                                           direction="more" if diff > 0 else "fewer"))
     total_row = ["Total"]
     for name, ids in targets:
         if total is not None:
@@ -589,7 +605,10 @@ def look_around(plan, db, result):
         found["family"] = query(rows, [], "CAST(CIPCODE AS TEXT)", near)
     if "AWLEVEL" in rows:                               # 2. the same field at the other award levels
         others = {c: v for c, v in rows.items() if c != "AWLEVEL"}
-        found["levels"] = {k: v for k, v in query(others, [], "CAST(AWLEVEL AS TEXT)", parts).items() if k[0] != rows["AWLEVEL"]}
+        part_levels = {k for (k,) in data.q("SELECT code FROM dict_category_codes WHERE in_latest = 'yes' AND \"table\" = ? AND "
+                                            "\"column\" = 'AWLEVEL' AND role = 'part'", table)}   # never a total level
+        found["levels"] = {k: v for k, v in query(others, [], "CAST(AWLEVEL AS TEXT)", parts).items()
+                           if k[0] != rows["AWLEVEL"] and k[0] in part_levels}
     found["years"] = query(rows, [], "year", parts, years=True)   # 3. the latest earlier year with a figure
     def best(kind):                                     # key -> total over the schools, largest first
         tot = {}
@@ -641,3 +660,52 @@ def look_around(plan, db, result):
     if best("years"):
         offer(say(db, "look around offer", what=period(best("years")[0])[0]), year=best("years")[0])
     result["look_around"] = dict(message=" ".join(lines), offers=offers[:LOOK_QUERIES])
+
+
+# ---- First and second majors (owner order 2026-12-08)
+def second_majors(plan, db, result):
+    """An answer that counts first majors in one field or subject offers first and second majors when, for the same
+    schools, years and rows, second majors would add at least the percent in terms.csv `second majors offer`. Not for
+    all fields together, nor a breakdown by field: there second majors would count a double major twice."""
+    request = plan.get("request") or {}
+    if request.get("majors") or plan["operation"] not in ("schools", "rank", "group", "breakdown", "school_vs_group", "split"):
+        return
+    setting = lambda reading=None: db.execute("SELECT condition, statement FROM dict_terms WHERE kind = 'setting' AND term = ? AND "
+                                              + ("reading = ?" if reading else "is_default = 'yes'"),
+                                              ("majors",) + ((reading,) if reading else ())).fetchone()
+    column, _, first = ((setting() or ("",))[0] or "").partition("=")
+    second = ((setting("second") or ("",))[0] or "").partition("=")[2].strip()
+    column, first = column.strip().upper(), first.strip()
+    m = plan["measures"][0] if plan["measures"] else None
+    if not column or not m or not m.get("column"):
+        return
+    rows = {k.upper(): str(v) for k, v in (m["rows"] or {}).items()}
+    b = plan.get("breakdown")
+    if b and b.get("stored_as") == "rows":
+        if b["column"].upper() == "CIPCODE" or b["total"] in ("sum of parts", "parent"):
+            return
+        rows.update({k.upper(): str(v) for k, v in b["fixed"].items()}, **{b["column"].upper(): str(b["total"])})
+    elif b:
+        return
+    if rows.get(column) != first or "CIPCODE" not in rows:
+        return
+    level = db.execute("SELECT level FROM dict_category_codes WHERE in_latest = 'yes' AND \"table\" = ? AND "
+                       "\"column\" = 'CIPCODE' AND code = ?", (m["table"], rows["CIPCODE"])).fetchone()
+    if not level or level[0] == "total":
+        return
+    units = [s["id"] for s in plan["schools"]] or (sorted(plan["members"]) if plan.get("members") is not None else None)
+    sums = {first: 0, second: 0}
+    for y in (plan.get("trend") or {}).get("years") or [None]:
+        data = Data(db, y)
+        for code in sums:
+            sums[code] += sum(v for v in data.column(m["table"], m["column"], dict(rows, **{column: code}), units=units).values()
+                              if v is not None)
+    threshold, label = db.execute("SELECT condition, statement FROM dict_terms WHERE kind = 'setting' AND "
+                                                "term = 'second majors offer' AND is_default = 'yes'").fetchone() or (None, None)
+    least = float((threshold or "").partition(">=")[2] or "nan")
+    if not label or sums[first] <= 0 or 100 * sums[second] / sums[first] < least:
+        return
+    r = copy.deepcopy(request)
+    r["majors"] = "both"
+    result["second_majors"] = dict(label=label.format(n=f"{sums[second]:,.0f}", p=f"{100 * sums[second] / sums[first]:.0f}"),
+                                   request=r)

@@ -12,6 +12,7 @@ Every rule comes from a dictionary table: term readings and defaults, default ro
 breakdown sets, school groups and settings. Nothing here reads the user's wording.
 """
 import copy
+import itertools
 import json
 import re
 
@@ -155,6 +156,10 @@ def model_decline(reply, short, d, previous=None):
         return outcome("picker", name=s["name"], index=unnamed[0], request=request, candidates=picker_names(s["name"], d),
                        log=log)
     missing = x.get("missing")
+    if request and any(p["column"].upper() == "CIPCODE" and d.one('SELECT 1 FROM dict_category_codes WHERE "table" = ? AND '
+                                                                   "field IS NOT NULL", m["id"].partition(".")[0])
+                       for m in request["measures"] for p in m["row"]):
+        return dict(resolve_request(request, d, short), log=log)   # a field on a table that counts only some fields
     if request and missing == "years" and request["measures"]:
         got = resolve_request(request, d, short)        # the app's own year check: answers what it can, or says why not
         return dict(got, log=log) if got["kind"] != "ready" else got
@@ -433,6 +438,23 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
     ask = (state_or_school(request, d) or system_or_school(request, d, short)) if new_question else None
     if ask:
         return ask
+    request = parts_as_rows(one_code_subjects(request, d), d)
+    if request["breakdown"] and len(request["measures"]) > 1 and request["operation"] in ("schools", "group", "breakdown"):
+        names = [(d.one("SELECT shown_name FROM dict_measures WHERE \"table\" || '.' || variable = ?", m["id"]) or (m["id"],))[0]
+                 for m in request["measures"]]
+        outcomes = [resolve_request(dict(request, measures=[m]), d, short, earlier=earlier) for m in request["measures"]]
+        seen, kept = set(), []                          # one page per measure broken down (owner order 2026-12-09);
+        for name, got in zip(names, outcomes):          # two measures one breakdown already covers (net price,
+            plan_ = got.get("plan") or {}               # private and public, by family income) make one page
+            key = json.dumps([[(m.get("name"), m.get("row_labels"), m.get("row")) for m in plan_.get("measures") or []],
+                              (plan_.get("breakdown") or {}).get("set"),
+                              [s["id"] for s in plan_.get("schools") or []]]) if got["kind"] == "ready" else id(got)
+            if key not in seen:
+                seen.add(key)
+                kept.append((name, got))
+        if len(kept) == 1:
+            return kept[0][1]
+        return outcome("many", split="measures", names=[n for n, _ in kept], outcomes=[o for _, o in kept])
     request = copy.deepcopy(request)
     if request["operation"] in ("define", "data_exists"):   # a broad topic lists at most this many measures (prompt
         request["measures"] = request["measures"][:TOPIC_MEASURES]   # audit 2026-12-02: a rule moved out of the prompt)
@@ -451,9 +473,10 @@ def resolve_request(request, d, short, new_question=False, earlier=()):
             plan.setdefault("offers", []).append(dict(label=c["name"], request=other))
     if op in ("define", "data_exists"):
         return topic_plan(plan, request, d, short)
-    stop = apply_readings(request, d, plan)              # 1 and 2: stated values, then chosen readings
-    if stop:
+    stop = field_rows(request, d) or apply_readings(request, d, plan)   # a field a table does not count; 1 and 2:
+    if stop:                                                           # stated values, then chosen readings
         return stop
+    majors(request, d, plan)                            # first majors, second, or both (owner order 2026-12-08)
     own_columns(request, d)                             # an earlier-year column: its own column, in its year
     if request["breakdown"]:
         switch_to_detail(request, d, plan)              # 3: carries over every row, level and reading decided
@@ -1123,7 +1146,9 @@ def fill_reading(request, d, term, reading):
     picked = [x for x in rows if x[0] == reading]
     offered = {x[2]: row_from(x[3]) for x in picked if x[1] == "measure" and x[2]}
     in_term = {x[2] for x in rows if x[2]}
-    stated = {m["id"]: m for m in request["measures"]}
+    in_term |= {detailed for mid in list(in_term) for (detailed,) in   # a stated measure that is the detailed form of
+                d.q("SELECT detailed FROM detail_links WHERE measure=? AND status='loaded'", mid)}   # the term's own is
+    stated = {m["id"]: m for m in request["measures"]}  # that measure stated: the reading adds no copy of it (2026-12-09)
     if offered and stated.keys() & offered.keys():      # the reading covers a stated measure: merge, stated rows first
         merged = [dict(id=mid, row=as_row(first_present(rows_of(stated.get(mid, {})), rows_of({"row": extra}))))
                   for mid, extra in offered.items()]
@@ -1137,6 +1162,153 @@ def fill_reading(request, d, term, reading):
             if condition not in request["conditions"]:
                 request["conditions"].append(condition)
 
+
+
+# ---- Fields of study and majors (owner order 2026-12-08)
+def cip_codes(d, code):
+    """The CIP codes a field of study names: a subject's codes (subjects.csv), or the code itself."""
+    row = d.one("SELECT sum_of FROM dict_category_codes WHERE \"column\" = 'CIPCODE' AND code = ? AND level = 'subject'", code)
+    return sorted(x.strip() for x in row[0].split(",")) if row else [str(code)]
+
+
+def code_named(d, table, column, name):
+    """The code a category name means in a table's column: its label, a synonym or the code itself. Where a subject
+    and a single code share the name, the subject wins (owner order 2026-12-09); the code itself names the code."""
+    found = [(code, level) for code, label, syn, level in
+             d.q('SELECT code, label, synonyms, level FROM dict_category_codes WHERE in_latest = \'yes\' AND "table" = ? '
+                 'AND UPPER("column") = UPPER(?)', table, column)
+             if name.strip().lower() in {label.lower(), code.lower()} | {s.strip().lower() for s in (syn or "").split(";")}]
+    exact = [code for code, _ in found if code.lower() == name.strip().lower()]
+    return (exact or [code for code, level in found if level == "subject"] or [code for code, _ in found] or [None])[0]
+
+
+def one_code_subjects(request, d):
+    """A subject made of one code (Economics = 45.06, Psychology = 42) is that code: the shortlist offers the subject
+    where both share a name (owner order 2026-12-09), and the code's own rules (series within a family) still apply."""
+    def code_of(code):
+        row = d.one("SELECT sum_of FROM dict_category_codes WHERE \"column\" = 'CIPCODE' AND code = ? AND level = 'subject'",
+                    str(code)) if str(code).startswith("S:") else None
+        return row[0].strip() if row and row[0] and "," not in row[0] else code
+    if not any(str(p["code"]).startswith("S:") for m in request["measures"] for p in m["row"]):
+        return request
+    request = copy.deepcopy(request)
+    for m in request["measures"]:
+        m["row"] = [dict(p, code=code_of(p["code"])) if p["column"].upper() == "CIPCODE" else p for p in m["row"]]
+    return request
+
+
+def parts_as_rows(request, d):
+    """A rows breakdown's named parts (owner order 2026-12-09: a breakdown keeps the parts asked for, never all of
+    them). A part that is not one of the set's own parts but names a code of its column (a subject or series of
+    fields) is read as that row of each measure instead: computer science within degrees by field is computer
+    science's own figures. With no part of the set's own left, there is no breakdown."""
+    b = request.get("breakdown")
+    if not b or not b.get("parts"):
+        return request
+    row = d.one("SELECT \"table\", \"column\" FROM breakdown_sets WHERE set_name = ? AND stored_as = 'rows' AND "
+                "status IN ('loaded', 'additive') LIMIT 1", b["set"])
+    if not row:
+        return request
+    table, column = row
+    own = {label.lower() for (label,) in d.q("SELECT label FROM breakdown_parts WHERE set_name = ?", b["set"])}
+    moved = [(p, code_named(d, table, column, p)) for p in b["parts"] if p.lower() not in own]
+    moved = [(p, code) for p, code in moved if code]
+    if len(moved) != 1:                                 # several fields as rows would be one page each: left as asked
+        return request
+    request = copy.deepcopy(request)
+    part, code = moved[0]
+    for m in request["measures"]:
+        if m["id"].partition(".")[0] != table:          # a summary measure: its detailed equivalent carries the field
+            link = d.one("SELECT detailed, rows FROM detail_links WHERE measure=? AND status='loaded'", m["id"])
+            if not link or link[0].partition(".")[0] != table:
+                return request
+            m["id"], m["row"] = link[0], as_row(first_present(rows_of(m), json.loads(link[1])))
+        m["row"] = [p for p in m["row"] if p["column"].upper() != column.upper()] + [dict(column=column, code=code)]
+    rest = [p for p in b["parts"] if p != part]
+    request["breakdown"] = dict(b, parts=rest) if rest else None
+    if not rest and request["operation"] == "breakdown":
+        request["operation"] = "schools" if request["schools"] else "group"
+    return request
+
+
+def field_rows(request, d):
+    """A table that counts only some fields of study marks the row of each field it holds with the field's CIP code
+    (category_codes.csv `field`). A field named on such a measure (a CIP row of any table) is read at that row; any
+    other field is outside the table: the decline names the fields it holds and offers the same field, schools and
+    years from the "field not collected" message row's measure (degrees awarded), which "yes" carries out. Rows of
+    another table that no rule uses are dropped, as before. Returns a decline, or None."""
+    for m in request["measures"]:
+        table = m["id"].partition(".")[0]
+        held = d.q('SELECT "column", code, field FROM dict_category_codes WHERE in_latest = \'yes\' AND "table" = ? AND '
+                   "field IS NOT NULL ORDER BY rowid", table)
+        asked = next((p for p in m["row"] if p["column"].upper() == "CIPCODE"), None) if held else None
+        if asked:
+            match = [(c, k) for c, k, f in held if [f] == cip_codes(d, asked["code"])]
+            if not match:
+                instead = d.one("SELECT measure FROM dict_terms WHERE term = 'message' AND reading = 'field not collected'")[0]
+                named = lambda mid: (d.one('SELECT shown_name FROM dict_measures WHERE "table" || \'.\' || variable = ?', mid)
+                                     or (mid,))[0]
+                field = row_label(d, asked.get("table") or instead.partition(".")[0], "CIPCODE", asked["code"])
+                fields = ", ".join(row_label(d, instead.partition(".")[0], "CIPCODE", f) for _, _, f in held)
+                offer = without(request, measures=[dict(id=instead, row=[dict(column=asked["column"], code=asked["code"])])],
+                                breakdown=None, operation="schools" if request["operation"] == "breakdown" else request["operation"])
+                return decline(d, "field not collected", request, wanted=m["id"], what=named(m["id"]), fields=fields, field=field,
+                               closest=dict(text=f"{named(instead)}, {field}", request=offer))
+            m["row"] = [p for p in m["row"] if p is not asked] + [dict(column=match[0][0], code=match[0][1])]
+    for m in request["measures"]:
+        table = m["id"].partition(".")[0]
+        m["row"] = [{k: v for k, v in p.items() if k != "table"} for p in m["row"] if p.get("table") in (None, table)]
+    return None
+
+
+def majors(request, d, plan):
+    """The request's `majors` (first, second or both) sets the row of the column its terms.csv reading names, on every
+    measure whose table has that column. Both only within one field or subject: a figure that adds up several fields
+    (all fields, or parts combined into one) keeps the default and says why; a breakdown by field of study shows each
+    field with both, and no total (plan["no_total"])."""
+    choice = request.get("majors")
+    if not choice:
+        return
+    column, _, code = (d.setting("majors", choice)[0] or "").partition("=")
+    column, code = column.strip(), code.strip()
+    first = (d.setting("majors")[0] or "").partition("=")[2].strip()
+    for m in request["measures"]:
+        table = m["id"].partition(".")[0]
+        if not column or not d.one('SELECT 1 FROM dict_category_codes WHERE "table" = ? AND UPPER("column") = UPPER(?)', table, column):
+            continue
+        use = code
+        if choice == "both":
+            cip = next((p["code"] for p in m["row"] if p["column"].upper() == "CIPCODE"), None) or \
+                (d.one('SELECT default_code FROM row_keys WHERE "table" = ? AND UPPER("column") = \'CIPCODE\'', table) or (None,))[0]
+            level = d.one('SELECT level FROM dict_category_codes WHERE in_latest = \'yes\' AND "table" = ? AND '
+                          'UPPER("column") = \'CIPCODE\' AND code = ?', table, cip) if cip else None
+            b = request.get("breakdown") or {}
+            by_field = b.get("set") and (d.one('SELECT UPPER("column") FROM breakdown_sets WHERE set_name = ? AND "table" = ?',
+                                               b["set"], table) or (None,))[0] == "CIPCODE"
+            if (level and level[0] == "total" and not by_field) or (by_field and b.get("combine")):
+                use = first
+                if say(d, "majors kept first") not in plan["statements"]:
+                    plan["statements"].append(say(d, "majors kept first"))
+            elif by_field:
+                plan["no_total"] = say(d, "majors no total")
+        m["row"] = [p for p in m["row"] if p["column"].upper() != column.upper()] + [dict(column=column, code=use)]
+
+
+def slice_tested(d, set_name, table, measure, fixed):
+    """Is a breakdown tested at these fixed values (breakdown_slices)? A value that adds up codes (a subject, first and
+    second majors: category_codes.csv `sum_of`) is tested when the set is tested at each of its codes: sums of parts
+    that add up also add up (owner order 2026-12-08)."""
+    choices = []
+    for k, v in fixed.items():
+        row = d.one('SELECT sum_of FROM dict_category_codes WHERE in_latest = \'yes\' AND "table" = ? AND UPPER("column") = ? '
+                    "AND code = ? AND sum_of IS NOT NULL", table, k.upper(), v)
+        choices.append([(k, x.strip()) for x in row[0].split(",")] if row else [(k, v)])
+    for combo in itertools.product(*choices):
+        ok = d.one('SELECT status FROM breakdown_slices WHERE set_name=? AND "table"=? AND measure=? AND slice=?',
+                   set_name, table, measure, "; ".join(f"{k} = {v}" for k, v in combo))
+        if not ok or ok[0] != "loaded":
+            return False
+    return True
 
 def apply_readings(request, d, plan):
     """Apply the readings the user chose; ask where a measure term must ask; collect each term's statement."""
@@ -1558,7 +1730,8 @@ def place_parts(request, plan, d, m, b, bands, labels, words, total, small=False
         plan["measures"] = [dict(x, shown_as=f"{m['name']}, {x['name']}", name=f"{m['name']}, {x['name']}") for x in bands]
         plan["operation"] = request["operation"] = "group" if plan["members"] is not None and not plan["schools"] else "schools"
         return None
-    plan["breakdown"] = dict(set=b["set"], stored_as="side by side", bands=bands, total=total, fixed_labels=[], words=words,
+    plan["breakdown"] = dict(set=b["set"], stored_as="side by side", bands=bands, total=total, words=words,
+                             fixed_labels=named if len(named) < len(labels) else [],   # the band(s) asked, named on the page
                              combine=bool(b.get("combine")) and len(bands) > 1 and bool(named), small=small,
                              unknown=[x for x in b.get("parts") or [] if x not in labels], labels=labels)
     if small:                                           # a part resting on few students says so (owner decision 2026-12-04)
@@ -1624,6 +1797,9 @@ def breakdown(request, plan, d):
                        closest=dict(text=f"{m['name']} without the breakdown", request=without(request, breakdown=None)))
     stored_as, column, total, fixed = row
     parts = d.q('SELECT part, label FROM breakdown_parts WHERE set_name=? AND "table"=?', b["set"], m["table"])
+    asked = {x.lower() for x in b.get("parts") or []}
+    if asked & {label.lower() for _, label in parts}:   # the parts asked for, never all of them (owner order 2026-12-09)
+        parts = [(p, label) for p, label in parts if label.lower() in asked]
     if total == "parent":                               # a family's series: the family is the total (built from `parent`)
         found = series_of(request, m, d, column)
         if found is None:
@@ -1637,12 +1813,9 @@ def breakdown(request, plan, d):
         decided = {k: v for k, v in m.get("given", {}).items() if k != column.upper()}
         layered = first_present(stated, decided, defaults)
         info["fixed"] = {k: str(layered[k]) for k in list(defaults) + [k for k in stated if k not in defaults]}
-        if info["fixed"]:
-            where = "; ".join(f"{k} = {v}" for k, v in info["fixed"].items())
-            ok = d.one('SELECT status FROM breakdown_slices WHERE set_name=? AND "table"=? AND measure=? AND slice=?',
-                       b["set"], m["table"], m["column"], where)
-            if not ok or ok[0] != "loaded":
-                return decline(d, "breakdown does not add up", request, set=b["set"], where=where)
+        info["fixed"].pop(column.upper(), None)        # the set's own column is broken down, never held at one value
+        if info["fixed"] and not slice_tested(d, b["set"], m["table"], m["column"], info["fixed"]):
+            info["untested"] = True                     # shown, with a note where the parts and the total truly differ
         for key in list(m["rows"]):                     # the set's own column and fixed columns replace the defaults
             if key.upper() == column.upper() or key.upper() in info["fixed"]:
                 del m["rows"][key]
@@ -1651,6 +1824,7 @@ def breakdown(request, plan, d):
               if d.one('SELECT 1 FROM dict_category_codes WHERE in_latest = \'yes\' AND "table"=? AND UPPER("column")=UPPER(?) '
                        'AND code=?', m["table"], k, v)]  # a code with no dictionary row is not named, as before
     info["fixed_labels"] = [label for label in labels if label not in m.get("row_labels", [])]
+    info["no_total"] = plan.get("no_total")             # first and second majors across fields: no total
     plan["breakdown"] = info
     return None
 

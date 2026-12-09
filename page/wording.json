@@ -24,6 +24,8 @@
  "feedback_comment": "Anything to add? (optional)",
  "feedback_send": "Send",
  "feedback_thanks": "Thanks for the feedback.",
+ "feedback_rated": "Thanks, your rating was recorded.",
+ "feedback_no_thanks": "No thanks",
  "feedback_limit": "Thanks. This session has sent as much feedback as it can.",
  "app_feedback_title": "Send feedback about the app",
  "app_feedback_label": "What works, what doesn't, or what you'd like it to do. Please don't include your name or email."

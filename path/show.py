@@ -105,25 +105,57 @@ def topic_message(plan):
 
 
 def bars(plan, result):
-    """A bar chart for a comparison in one year: one bar per row, for the first column of figures."""
+    """A bar chart for a comparison in one year: one bar per row for every column of figures, drawn only when the
+    columns share a unit, so the chart shows everything in its table (owner order 2026-12-09). A row with no value
+    keeps its place and is labelled "no value"; fewer than two figures make no chart."""
     trend = plan.get("trend")
     if (trend and not trend["single"]) or plan["operation"] not in ("schools", "rank", "split", "school_vs_group", "breakdown"):
         return None
-    if plan["operation"] == "schools" and len(result["rows"]) < 2:
+    if plan["operation"] == "schools" and len(result["rows"]) < 2:   # one school: its figures are the table
         return None
     rows = result["rows"]
     if plan["operation"] == "breakdown":                # the categories, without the total
         rows = [r for r in rows if r[0] != "Total"]
-    figure = next((i for i in range(1, len(result["columns"])) if any(isinstance(r[i], tuple) for r in rows)), None)
-    if figure is None or len(rows) < 2:
-        return None
     name = 1 if plan["operation"] == "rank" else 0
-    cells = [(str(r[name]) + (f", {r[1]}" if plan["operation"] in ("split", "school_vs_group") and len(plan["measures"]) > 1 else ""),
-              r[figure]) for r in rows if isinstance(r[figure], tuple)]
-    if len(cells) < 2:
+    number = lambda c: isinstance(c, tuple) and not isinstance(c[0], str)
+    figures = [i for i in range(1, len(result["columns"])) if i != name and any(number(r[i]) for r in rows)]
+    units = {r[i][1] for r in rows for i in figures if number(r[i])}
+    if not figures or len(units) != 1 or sum(number(r[i]) for r in rows for i in figures) < 2:
         return None
-    return dict(kind="bar", x=result["columns"][name] or "Name", series=[result["columns"][figure]],
-                unit=cells[0][1][1], points=[(n, result["columns"][figure], c[0]) for n, c in cells])
+    if any(not number(c) and c is not None for r in rows for i, c in enumerate(r) if i in figures):
+        return None                                     # a word among the figures: the table alone
+    label = lambda r: str(r[name]) + (f", {r[1]}" if plan["operation"] in ("split", "school_vs_group")
+                                      and len(plan["measures"]) > 1 else "")
+    return dict(kind="bar", x=result["columns"][name] or "Name", series=[result["columns"][i] for i in figures],
+                unit=units.pop(), points=[(label(r), result["columns"][i], r[i][0] if number(r[i]) else None)
+                                          for r in rows for i in figures])
+
+
+def enough(chart):
+    """None when there is too little to chart: fewer than two figures, or a trend with fewer than two years held."""
+    if not chart:
+        return None
+    held = [(c, v) for c, _, v in chart["points"] if v is not None]
+    if len(held) < 2 or (chart["kind"] == "line" and len({c for c, _ in held}) < 2):
+        return None
+    return chart
+
+
+def chart_title(plan, chart):
+    """What the chart shows, said above it: the measure, the schools or group, and the period (owner order
+    2026-12-09). More than three schools are counted here; the bars or the legend name each one."""
+    held = list((plan.get("breakdown") or {}).get("fixed_labels") or [])   # the field, the major: what the rows count
+    what = "; ".join(dict.fromkeys((m.get("shown_as") or m["name"]) + "".join(f", {x}" for x in m.get("row_labels", []) + held)
+                                   for m in plan["measures"]))
+    schools = [s["name"] for s in plan["schools"]]
+    who = (", ".join(schools) if len(schools) <= 3 else f"{len(schools)} schools") if schools else (plan.get("scope") or "")
+    t = plan.get("trend")
+    if t and not t["single"]:                           # the years as the chart labels them
+        years = list(dict.fromkeys(c for c, _, _ in chart["points"]))
+        period = f"{years[0]} to {years[-1]}"
+    else:
+        period = (t["periods"].get(t["years"][0]) if t else (plan["measures"][0].get("period") if plan["measures"] else "")) or ""
+    return " | ".join(x for x in (what, who, period) if x)
 
 
 def tile(plan, result, page):
@@ -168,8 +200,10 @@ def render(plan, result, release):
                 table=dict(columns=result["columns"], rows=[[fmt(c) for c in row] for row in result["rows"]]),
                 counts=dict(columns=result["counts_columns"], rows=[[fmt(c) for c in row] for row in result["counts"]]),
                 status=result["missing"], definitions=definitions(plan), message=None,
-                data_release=f"Figures from the {release_label(release)}.", chart=result.get("chart") or bars(plan, result),
+                data_release=f"Figures from the {release_label(release)}.", chart=enough(result.get("chart") or bars(plan, result)),
                 offers=[o["label"] for o in plan.get("offers") or []])
+    if page["chart"]:
+        page["chart"] = dict(page["chart"], title=chart_title(plan, page["chart"]))
     page["tile"] = tile(plan, result, page)
     page["operation"] = plan["operation"]
     if plan.get("trend") and plan["trend"]["single"]:   # one earlier year: its own release

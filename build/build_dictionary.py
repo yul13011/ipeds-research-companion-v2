@@ -53,7 +53,7 @@ FILTER_KINDS = ("column", "universe")                       # groups defined by 
 METHODS = ("sum of counts", "weighted average")            # how a rates.csv row combines schools; see README
 ADDITIVE = "sum of parts"                                   # a breakdown set with no total row or column in the data
 PARENT = "parent"                                           # a set whose parts add up to the row named in their `parent`
-LEVELS = ("total", "family", "series", "subject")           # category_codes.csv `level` (fields of study); a subject
+LEVELS = ("total", "family", "series", "subject", "sum")           # category_codes.csv `level` (fields of study); a subject
 SUBJECT_STATUS = ("draft", "approved")                      # comes from subjects.csv; only approved rows are loaded
 MEMBERSHIP = ("", "as of latest year")                      # school_groups.csv `membership`; blank is each year's own list
 
@@ -373,6 +373,11 @@ def check(db, wording_only=False):
             problems.append(f"category_codes.csv: {table}.{column} {code} names parent {parent}, which is not a family row")
         if level == "series" and (not parent or not code.startswith(parent)):
             problems.append(f"category_codes.csv: {table}.{column} series {code} needs its family as parent")
+    for table, column, code, field in db.execute('SELECT "table", "column", code, field FROM dict_category_codes '
+                                                 "WHERE field IS NOT NULL").fetchall():   # the field of study a row counts
+        if not db.execute("SELECT 1 FROM dict_category_codes WHERE \"column\" = 'CIPCODE' AND code = ? AND level IN "
+                          "('family', 'series')", (field,)).fetchone():
+            problems.append(f"category_codes.csv: {table}.{column} {code} names field {field}, which is no CIP family or series row")
     for tables, limited in db.execute("SELECT tables, rows FROM dict_comparability_breaks WHERE rows IS NOT NULL").fetchall():
         column, _, codes = limited.partition("=")       # a break shown only for some category rows: each must exist
         for code in split(codes):
